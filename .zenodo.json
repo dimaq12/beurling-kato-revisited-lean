@@ -1,0 +1,31 @@
+{
+  "title": "Continuous-time Beurling-Kato theory: one-point resolvent conditions, two-point Cauchy regularization, and renorming (paper and Lean 4 formalisation)",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "access_right": "open",
+  "license": "Apache-2.0",
+  "creators": [
+    {
+      "name": "Serikov, Dmitry"
+    }
+  ],
+  "keywords": [
+    "C0-semigroups",
+    "holomorphic semigroups",
+    "sectorial operators",
+    "Kato resolvent condition",
+    "zero-two law",
+    "functional calculus",
+    "renorming",
+    "Lean 4",
+    "Mathlib"
+  ],
+  "description": "Manuscript and Lean 4 formalisation of continuous-time Beurling-Kato-Fackler characterizations of sectoriality for C0-semigroups on complex Banach spaces. We prove: (1) explicit sectorial resolvent bounds from a uniform one-point resolvent condition on the unit circle via twisted Duhamel integrals evaluated at a hitting time; (2) divided-difference transfer from polynomial defect bounds to one-point resolvent bounds, both globally and locally without strip gaps; (3) an unconditional two-point Dunford-Cauchy representation for sectorial generators of angle < pi/2 (allowing 0 in the spectrum), establishing uniform-in-time geometric bounds on w(T(t))^N without a regularizing factor and proving that sectoriality of angle < pi/2 automatically implies uniform boundedness of the semigroup; (4) a seven-way global equivalence theorem and analytic gluing of the holomorphic extension across the full open sector; (5) global geometric necessity in the weighted Wiener algebra A^{1,1}(D) on true operator powers alongside an unbounded-semigroup local divergence counterexample; and (6) invariance of exponential power rates under equivalent norms contrasted with finite- and infinite-dimensional single-step counterexamples. All 15 Lean 4 modules build with Mathlib v4.36.0; AxiomAudit.lean checks 624 declarations and confirms dependence solely on propext, Classical.choice, and Quot.sound (0 sorry, 0 native_decide).",
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/dimaq12/beurling-kato-revisited-lean",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

@@ -1,0 +1,1048 @@
+\documentclass[11pt]{amsart}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amssymb,amsmath,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\allowdisplaybreaks
+\emergencystretch=3em
+
+\newcommand{\lean}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\formal}[1]{\par\smallskip\noindent{\footnotesize\raggedright\textit{Formal statement:} #1\par}\smallskip}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{maintheorem}{Theorem}
+\renewcommand{\themaintheorem}{\Alph{maintheorem}}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Tc}{\mathbb{T}}
+\newcommand{\Dc}{\mathbb{D}}
+\newcommand{\cL}{\mathcal{L}}
+\newcommand{\dom}{D(A)}
+\newcommand{\eps}{\varepsilon}
+\renewcommand{\Re}{\operatorname{Re}}
+\renewcommand{\Im}{\operatorname{Im}}
+\newcommand{\Wien}{A^{1,1}(\Dc)}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\abs}[1]{\lvert #1\rvert}
+\newcommand{\winf}{\norm{w}_\infty}
+\newcommand{\Iint}{\mathcal{I}_\psi}
+\newcommand{\ggl}{\gamma_{\mathrm{glob}}}
+
+\begin{document}
+
+\title[Continuous-time Beurling--Kato theory]{Continuous-time Beurling--Kato theory: one-point resolvent conditions, two-point Cauchy regularization, and renorming}
+
+\author{Dmitry Serikov}
+\email{dmitry.serikoff@gmail.com}
+
+\subjclass[2020]{Primary 47D06; Secondary 47A10, 47A60, 30H05, 03B35}
+\keywords{Holomorphic semigroup, sectorial operator, Beurling--Kato--Fackler theory, Kato resolvent condition, Dunford--Cauchy integral, Fekete lemma, equivalent norm, formal verification}
+
+\begin{abstract}
+Let $T(t)=e^{-tA}$ be a $C_0$-semigroup on a complex Banach space. We give a self-contained, elementary operator-level treatment of global and local characterizations of sectoriality of $A$ of angle less than $\pi/2$ in terms of quantities computed directly from the operators $T(t)$. When $T$ is uniformly bounded on $[0,\infty)$, sectoriality of $A$ of angle less than $\pi/2$ is equivalent to a uniform resolvent bound $\sup_{t>0}\norm{(\zeta-T(t))^{-1}}<\infty$ at a single point $\zeta\in\Tc\setminus\{1\}$, to a polynomial defect bound $\sup_{t>0}\norm{w(T(t))^N}<\winf^N$ for one (or every) non-constant polynomial $w$ with $\abs{w(1)}<\winf$, and to the Fekete rate inequality $\ggl(w)=\lim_{N\to\infty}(\sup_{t>0}\norm{w(T(t))^N})^{1/N}<\winf$.
+
+Sufficiency follows from a twisted Duhamel identity evaluated at a hitting time, combined with the Laplace resolvent and an algebraic divided-difference transfer, yielding explicit sector angles and resolvent constants; in the small-time setting this gives sectoriality of $A+\omega$ for every $\omega$ strictly exceeding an exponential growth exponent of $T$. Necessity rests on the two-point Dunford--Cauchy representation
+\[
+T(s)-(1+tA)^{-1}=\frac{1}{2\pi i}\int_{\partial\Sigma_\psi}\bigl(e^{-s\lambda}-(1+t\lambda)^{-1}\bigr)(\lambda-A)^{-1}\,d\lambda,
+\]
+which we prove unconditionally for every sectorial generator of angle less than $\pi/2$ (allowing $0\in\sigma(A)$) via a resolvent contour identity and Laplace uniqueness. This representation shows in particular that sectoriality of angle less than $\pi/2$ automatically implies uniform boundedness of $T$, and yields uniform-in-time geometric bounds $\norm{w(T(t))^N}\le C\eta^N$ with $\eta<\winf$ without any regularizing factor $e^{-ktA}$, as well as local necessity without a priori growth hypotheses and analytic gluing of the holomorphic extension across the full sector. We also establish global geometric necessity for the weighted Wiener algebra $\Wien$ alongside a small-time divergence counterexample for unbounded semigroups, and contrast the norm-invariance of exponential power rates with explicit finite- and infinite-dimensional single-step renorming counterexamples. The results are formally verified in Lean~4 on top of Mathlib, relying solely on the standard foundational axioms.
+\end{abstract}
+
+\maketitle
+
+\tableofcontents
+
+%======================================================================
+\section{Introduction}
+%======================================================================
+
+\subsection{Background and motivation}
+Let $X$ be a complex Banach space and let $T=(T(t))_{t\ge0}$ be a strongly continuous ($C_0$) semigroup of bounded linear operators on $X$. Writing $T(t)=e^{-tA}$, where $A$ denotes the \emph{negative} generator, analytic extension of $T$ to a sector around $(0,\infty)$ corresponds to sectoriality of $A$ of angle strictly less than $\pi/2$ (with spectrum contained in a closed sector around $[0,\infty)$); see \cite{Pazy1983,EngelNagel2000,Haase2006,ArendtBattyHieberNeubrander2011} for the standard theory.
+
+A classical line of research initiated in 1970 by Beurling \cite{Beurling1970}, Kato \cite{Kato1970}, and Neuberger \cite{Neuberger1970} asks how metric conditions on the semigroup operators $T(t)$ themselves force analyticity, without explicit reference to $\dom$. Its best-known instance is the zero--two law: if $\limsup_{t\downarrow0}\norm{I-T(t)}<2$, then $T$ extends to a holomorphic semigroup. Power-averaged variants involving $(I-T(t))^N$ are invariant under equivalent renormings and played a decisive role in Pisier's theorem on the equivalence of $B$-convexity and $K$-convexity \cite{Pisier1982}. Polynomial defect conditions (going back in implicit form to Beurling \cite{Beurling1970}) were developed systematically in the local ($t\downarrow0$) setting by Fackler \cite{Fackler2013}: if $\limsup_{t\downarrow0}\norm{w(T(t))}<\winf:=\max_{\Tc}\abs{w}$ for some polynomial $w$, then $T$ extends to a holomorphic semigroup; conversely, if $T$ is holomorphic and $\abs{w(1)}<\winf$, then there exists $N_0\in\N$ such that for every $N\ge N_0$ there exists $K_0>0$ satisfying $\limsup_{t\downarrow0}\norm{w(T(t))^N\,T(Kt)}<\winf^N$ for all $K\ge K_0$ \cite[Theorem~2.2]{Fackler2013} (see \cite[Theorem~5.4]{Fackler2013} for the $R$-analytic version, and \cite[Introduction and Corollary~2.5]{Fackler2013} for renorming-invariant power formulations). On general Banach spaces, the regularizing factor $T(Kt)=e^{-KtA}$ (corresponding to $z^K$) was essential to that converse argument.
+
+In recent years, Batty, Gomilko, and Tomilov constructed extended functional calculi for sectorial operators \cite{BattyGomilkoTomilov2023} and revisited rational approximation of holomorphic semigroups \cite{BattyGomilkoTomilov2025}. Building on a Hardy--Sobolev functional calculus, Borichev, Gomilko, and Tomilov \cite{BorichevGomilkoTomilov2026} recently developed a comprehensive discrete Beurling--Kato theory for Ritt operators (including discrete divided-difference transfers, hitting-time arguments, norm-rate equivalences, and renorming invariance; compare \cite[Lemmas~5.3--5.4, Corollary~7.19, and Section~7.3]{BorichevGomilkoTomilov2026}). In \cite[Section~1]{BorichevGomilkoTomilov2026}, they noted that Fackler's regularizing factor $e^{-KtA}$ can in fact be removed on arbitrary Banach spaces and announced a companion paper \cite{BorichevGomilkoTomilovPrep} developing the corresponding global functional-calculus Beurling--Kato--Fackler theory for continuous-time $C_0$-semigroups.
+
+The purpose of the present paper is twofold. First, we provide a self-contained, elementary operator-level development of both the global ($t>0$) and local ($t\downarrow0$) continuous-time Beurling--Kato characterizations of sectoriality of angle less than $\pi/2$, bypassing functional-calculus machinery altogether. In place of Hardy--Sobolev spaces or fractional powers, our proof of necessity rests on subtracting the two-point rational interpolant
+\[
+H_Q(s)=Q(e^{-s})-Q(0)-\frac{Q(1)-Q(0)}{1+s},
+\]
+which simultaneously cancels the $\lambda=0$ resolvent singularity and ensures $O(\abs\lambda^{-2})$ integrability at infinity along the boundary rays of $\Sigma_\psi$, even when $0\in\sigma(A)$. Paired with a logarithmic-strip resolvent contour identity and uniqueness of vector-valued Laplace transforms, this yields an unconditional two-point Dunford--Cauchy formula for $T(s)-(1+tA)^{-1}$, proves directly that sectoriality of angle less than $\pi/2$ forces uniform boundedness of $T(t)$ on $[0,\infty)$, and produces explicit uniform-in-time geometric bounds $\norm{w(T(t))^N}\le C\eta^N$ ($\eta<\winf$) without any regularizing factor. Second, the entire operator-theoretic development---from the construction of $C_0$-semigroups and their closed, densely defined generators to the seven-way equivalence theorem, analytic sector gluing, $\Wien$ necessity, and infinite-dimensional renorming counterexamples---has been formally verified in the Lean~4 proof assistant on top of Mathlib. Section~\ref{sec:scope} records the exact correspondence between the text and the formalization.
+
+\subsection{Main results}
+Throughout the paper, $\Tc$ denotes the unit circle, $\Dc$ the open unit disc, and $\winf=\max_{\zeta\in\Tc}\abs{w(\zeta)}$ for a polynomial (or disc-algebra function) $w$. Following Definition~\ref{def:sectorial}, a linear operator $A:\dom\to X$ is called \emph{sectorial of angle $\theta\in[0,\pi)$} if for every $z\ne0$ with $\abs{\arg z}\le\pi-\theta$ the operator $z+A$ admits a bounded two-sided inverse satisfying $\sup\norm{z(z+A)^{-1}}<\infty$ over that closed sector; no invertibility of $A$ at $0$ is assumed.
+
+\begin{maintheorem}[Global equivalence; Theorem~\ref{thm:global-equivalence}]\label{thm:A}
+Let $T(t)=e^{-tA}$ be a $C_0$-semigroup on a complex Banach space $X\ne\{0\}$ satisfying $\sup_{t\ge0}\norm{T(t)}<\infty$. The following conditions are equivalent:
+\begin{enumerate}[label=\textup{(\arabic*)}]
+\item $A$ is sectorial of some angle $\theta\in[0,\pi/2)$.
+\item For every polynomial $w$ with $\abs{w(1)}<\winf$ there is an integer $N\ge1$ with $\sup_{t>0}\norm{w(T(t))^N}<\winf^N$.
+\item There exist a polynomial $w$ and an integer $N\ge0$ such that $\sup_{t>0}\norm{w(T(t))^N}<\winf^N$.
+\item For some $\zeta\in\Tc\setminus\{1\}$ the operators $\zeta-T(t)$, $t>0$, are invertible with $\sup_{t>0}\norm{(\zeta-T(t))^{-1}}<\infty$.
+\item For every $\zeta\in\Tc\setminus\{1\}$ the operators $\zeta-T(t)$, $t>0$, are invertible with $\sup_{t>0}\norm{(\zeta-T(t))^{-1}}<\infty$.
+\item For some polynomial $w$ with $\abs{w(1)}<\winf$, $\ggl(w)<\winf$.
+\item For every polynomial $w$ with $\abs{w(1)}<\winf$, $\ggl(w)<\winf$.
+\end{enumerate}
+Here $\ggl(w)=\lim_{N\to\infty}(\sup_{t>0}\norm{w(T(t))^N})^{1/N}$; by Fekete's lemma the limit exists and coincides with $\inf_{N\ge1}(\sup_{t>0}\norm{w(T(t))^N})^{1/N}$.
+\end{maintheorem}
+
+The implications in Theorem~\ref{thm:A} come with explicit quantitative estimates. In the sufficiency direction, if $\sup_{t\ge0}\norm{T(t)}\le M$ and $\norm{(e^{i\varphi_0}-T(t))^{-1}}\le K$ for all $t>0$ at a single point $e^{i\varphi_0}\in\Tc\setminus\{1\}$, then $z+A$ is boundedly invertible with
+\[
+\norm{z(z+A)^{-1}}\le\max(1,M)\sqrt{1+16\pi^2M^2K^2}\qquad\text{whenever }z\ne0,\ \abs{\arg z}\le\frac{\pi}{2}+\arctan\frac{1}{4\pi MK}
+\]
+(Theorem~\ref{thm:one-point}). In the necessity direction, if $A$ is sectorial of angle $\theta<\psi<\pi/2$ with constant $M_{\mathrm{sec}}$, then $T$ is automatically uniformly bounded on $[0,\infty)$ (Proposition~\ref{prop:bounded-of-sectorial}), and for every polynomial $w$ and every $N\ge0$,
+\begin{equation}\label{eq:intro-bound}
+\sup_{t>0}\norm{w(T(t))^N}\le(1+2M_{\mathrm{sec}})\alpha^N+\frac{M_{\mathrm{sec}}}{\pi}\Bigl(NL\alpha^{N-1}\Bigl(1+\frac{1}{\cos\psi}\Bigr)+4\alpha^N\Bigr),
+\end{equation}
+where $\alpha=\max_{K_\psi}\abs{w}$ and $L=\max_{K_\psi}\abs{w'}$ over the compact teardrop $K_\psi=\{e^{-s}:\abs{\arg s}\le\psi\}\cup\{0\}$ (Theorems~\ref{thm:abstract-necessity} and~\ref{thm:global-necessity}). Whenever $\abs{w(1)}<\winf$, strict maximum-modulus separation yields $\alpha<\winf$ (Proposition~\ref{prop:separation}), so \eqref{eq:intro-bound} gives uniform geometric decay below $\winf^N$ with no regularizing prefactor $e^{-ktA}$ or $A(1+tA)^{-1}$.
+
+\begin{maintheorem}[Two-point Dunford--Cauchy representation; Theorem~\ref{thm:two-point}]\label{thm:B}
+Let $T(t)=e^{-tA}$ be a $C_0$-semigroup on a complex Banach space whose negative generator $A$ is sectorial of angle $\theta\in[0,\pi/2)$, and let $\theta<\psi<\pi/2$. Then $\sup_{t\ge0}\norm{T(t)}<\infty$, and for all $s,t>0$,
+\[
+T(s)-(1+tA)^{-1}=\frac{1}{2\pi i}\int_{\partial\Sigma_\psi}\bigl(e^{-s\lambda}-(1+t\lambda)^{-1}\bigr)(\lambda-A)^{-1}\,d\lambda,
+\]
+where $\partial\Sigma_\psi$ is oriented from $\infty e^{i\psi}$ through $0$ to $\infty e^{-i\psi}$.
+\end{maintheorem}
+
+\begin{maintheorem}[Local small-time criteria; Section~\ref{sec:defect} and Corollary~\ref{cor:local-necessity}]\label{thm:C}
+Let $T(t)=e^{-tA}$ be a $C_0$-semigroup on $X\ne\{0\}$.
+\begin{enumerate}[label=\textup{(\alph*)}]
+\item Suppose $\norm{T(t)}\le Me^{\omega_0t}$ for all $t\ge0$. If there exists $\delta>0$ such that either $\sup_{0<t<\delta}\norm{(\zeta-T(t))^{-1}}<\infty$ for one $\zeta\in\Tc\setminus\{1\}$, or $\sup_{0<t<\delta}\norm{w(T(t))^N}<\winf^N$ for one polynomial $w$ and one $N\in\N$, then $A+\omega$ is sectorial of angle less than $\pi/2$ for \emph{every} $\omega>\omega_0$ (with no strip gap).
+\item Conversely, without any a priori growth assumption on $T$, if $A+\omega$ is sectorial of angle less than $\pi/2$ for some $\omega\in\R$, then $e^{-\omega t}T(t)$ is uniformly bounded on $[0,\infty)$ and for every polynomial $w$ with $\abs{w(1)}<\winf$ there exist $C>0$ and $0<\eta<\winf$ such that $\limsup_{t\downarrow0}\norm{w(T(t))^N}\le C\eta^N$ for all $N\in\N$.
+\end{enumerate}
+\end{maintheorem}
+
+In Section~\ref{sec:wiener} we show that the global necessity bound \eqref{eq:intro-bound} and the strict geometric estimate $\norm{w(T(t))^N}\le C\eta^N$ ($\eta<\winf$) extend to the weighted Wiener algebra $\Wien=\{w(z)=\sum_{m\ge0}c_mz^m:\sum_{m\ge0}(m+1)\abs{c_m}<\infty\}$ evaluated via true operator powers $w(T(t))^N$ (Theorem~\ref{thm:wiener-global} and Corollary~\ref{cor:wiener-geometric}). By contrast, polynomials cannot be replaced by $\Wien$ in the local Theorem~\ref{thm:C}(b): Proposition~\ref{prop:wiener-counterexample} exhibits an explicit function $w\in\Wien$ with $w(1)=0<\winf$ whose series $\sum_{m\ge0}c_mS(t)^m$ diverges at every $t>0$ for the holomorphic semigroup $S(t)=e^t$ on $\C$.
+
+\begin{maintheorem}[Equivalent renormings; Section~\ref{sec:renorming}]\label{thm:D}
+Exponential power rates $(\sup_t\norm{B_N(t)})^{1/N}$ (their $\limsup_N$, $\liminf_N$, and limit when it exists) are invariant under equivalent renormings of $X$. By contrast, single-power conditions ($N=1$) for $w(z)=1-z$ fail to be norm-invariant both globally and locally:
+\begin{enumerate}[label=\textup{(\alph*)}]
+\item On Euclidean $\C^2$, there exist a contraction semigroup $T(t)$ and an equivalent norm $\norm{\cdot}'$ such that $\norm{I-T(\log4)}'=\tfrac{3}{4}\sqrt{10}>2$ and $\sup_{t>0}\norm{I-T(t)}'=\sqrt{10}>2$, while $(\sup_{t>0}\norm{(I-T(t))^N}')^{1/N}=10^{1/(2N)}\to1$.
+\item On $\ell^2(\N;\C^2)$, there exist a contraction $C_0$-semigroup $T(t)$ and a topological linear isomorphism $\widetilde S$ such that the conjugate $C_0$-semigroup $U(t)=\widetilde S\,T(t)\,\widetilde S^{-1}$ satisfies $\norm{I-U(\log4/n)}\ge\tfrac{3}{4}\sqrt{10}>2$ for every $n\ge1$ (violating $\limsup_{t\downarrow0}\norm{I-U(t)}<2$), whereas $\sup_{t>0}\norm{(I-U(t))^N}=\sqrt{10}$ for every $N\ge1$.
+\end{enumerate}
+For any bounded generator $A\in\cL(X)$, one has $\lim_{t\downarrow0}\norm{I-e^{-tA}}'=0$ under every equivalent norm, so finite-dimensional examples can violate the threshold $2$ only away from $t=0$.
+\end{maintheorem}
+
+\subsection{Formalization in Lean 4}
+All formal proofs are written in Lean~4 (version \texttt{4.36.0}) against Mathlib (\texttt{v4.36.0}), organized into fifteen modules under the namespace \texttt{BeurlingKatoRevisited}:
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\texttt{ComplexC0Semigroup} & \texttt{GeneratorClosedDense} & \texttt{DuhamelKatoSufficiency}\\
+\texttt{SectorialExtension} & \texttt{OnePointSectorial} & \texttt{DefectSufficiency}\\
+\texttt{LaplaceUniqueness} & \texttt{TwoPointCauchyNecessity} & \texttt{DunfordTwoPointBridge}\\
+\texttt{FeketeAndWienerAlgebra} & \texttt{MainEquivalences} & \texttt{HolomorphicExtension}\\
+\texttt{RenormingSharpness} & \texttt{LocalRenormingCounterexample} & \texttt{LocalNecessityAndGluing}
+\end{tabular}
+\end{center}
+The root audit file \texttt{AxiomAudit.lean} invokes \texttt{\#print axioms} on all $624$ audited declarations across these modules and confirms that each depends at most on Lean's three standard axioms (\texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}), with zero \texttt{sorry}, zero \texttt{native\_decide}, and no custom axioms. Below each formalized theorem or lemma we record the exact Lean declaration names, which are also collected in Appendix~\ref{app:table}. Unbounded operators $A$ are formalized directly as linear maps defined on a submodule $\dom\subseteq X$, and resolvent bounds are expressed via explicit bounded two-sided inverses (Definition~\ref{def:bounded-inverse}) without invoking an abstract spectrum of unbounded operators.
+
+\subsection{Organization of the paper}
+Section~\ref{sec:prelim} develops the basic calculus of $C_0$-semigroups and bounded inverses. Section~\ref{sec:onepoint} establishes one-point Kato sufficiency via hitting times, and Section~\ref{sec:defect} proves the global and local polynomial defect criteria. Section~\ref{sec:laplace} proves Laplace uniqueness via Mellin inversion, Section~\ref{sec:bridge} proves the two-point Dunford--Cauchy bridge, and Section~\ref{sec:necessity} deduces global and local necessity (including automatic boundedness of sectorial semigroups). Section~\ref{sec:equivalence} proves Fekete's lemma in $[0,\infty]$ and assembles Theorem~\ref{thm:A}. Section~\ref{sec:holext} constructs and glues the holomorphic extension across the full sector, Section~\ref{sec:wiener} treats the algebra $\Wien$, Section~\ref{sec:renorming} analyzes equivalent renormings, Section~\ref{sec:numerics} reports finite-dimensional numerical experiments, and Section~\ref{sec:scope} summarizes the scope and conventions of the formalization.
+
+%======================================================================
+\section{Preliminaries on \texorpdfstring{$C_0$}{C0}-semigroups}\label{sec:prelim}
+%======================================================================
+
+\begin{definition}\label{def:c0}
+Let $X$ be a complex normed space. A \emph{$C_0$-semigroup} on $X$ is a family $T:[0,\infty)\to\cL(X)$ satisfying $T(0)=I$, $T(s+t)=T(s)T(t)$ for all $s,t\ge0$, and continuity of each orbit $t\mapsto T(t)x$ ($x\in X$). Its \emph{negative generator} $A:\dom\to X$ is defined on the linear subspace
+\[
+\dom=\Bigl\{x\in X:\lim_{h\downarrow0}h^{-1}(T(h)x-x)\text{ exists in }X\Bigr\}\qquad\text{by}\qquad Ax=-\lim_{h\downarrow0}h^{-1}(T(h)x-x).
+\]
+For $c\in\C$, the \emph{rescaled semigroup} is defined by $T_c(t)=e^{ct}T(t)$.
+\end{definition}
+
+\formal{\lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup}, \lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.domain}, \lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.negGen}, \lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.rescale}.}
+
+\begin{proposition}\label{prop:c0-basic}
+Let $T$ be a $C_0$-semigroup on a complex Banach space $X$ with negative generator $A$.
+\begin{enumerate}[label=\textup{(\alph*)}]
+\item For every $t_0\ge0$, $\sup_{0\le s\le t_0}\norm{T(s)}<\infty$; hence there exist $M,\omega_0\in\R$ such that $\norm{T(t)}\le Me^{\omega_0t}$ for all $t\ge0$.
+\item Any $C\in\cL(X)$ commuting with all $T(h)$ ($h\ge0$) maps $\dom$ into $\dom$ and satisfies $ACx=CAx$ on $\dom$. In particular, $T(t)\dom\subseteq\dom$ and $AT(t)x=T(t)Ax$ for all $t\ge0$ and $x\in\dom$.
+\item For $x\in\dom$ and $t>0$, the map $s\mapsto T(s)x$ is two-sided differentiable at $t$ with derivative $-T(t)Ax=-AT(t)x$, and $T(t)x-x=-\int_0^tT(s)Ax\,ds$.
+\item For every $x\in X$ and $t\ge0$, $\int_0^tT(s)x\,ds\in\dom$ and $A\int_0^tT(s)x\,ds=x-T(t)x$.
+\item For every $c\in\C$, $T_c$ is a $C_0$-semigroup with domain $\dom$ and negative generator $A-cI$.
+\end{enumerate}
+\end{proposition}
+
+\formal{\lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.exists_norm_le}, \lean{BeurlingKatoRevisited.DefectSufficiency.exists_norm_le_exp}, \lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.map_mem_domain_of_commute}, \lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.negGen_map_of_commute}, \lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.hasDerivAt_orbit}, \lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.operator_sub_eq_neg_orbitIntegral}, \lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.orbitIntegral_mem_domain}, \lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.negGen_orbitIntegral}, \lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.mem_domain_rescale_iff}, \lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.negGen_rescale}.}
+
+\begin{proof}
+(a) For each $x\in X$, continuity on the compact interval $[0,t_0]$ implies boundedness of $\{T(s)x:0\le s\le t_0\}$, and the uniform boundedness principle gives $C:=\sup_{0\le s\le t_0}\norm{T(s)}<\infty$ (with $C\ge1$ when $X\ne\{0\}$). Taking $t_0=1$ and writing $t=n+r$ ($n\in\N$, $r\in[0,1)$) yields $\norm{T(t)}\le C^{n+1}\le Ce^{t\log C}$.
+(b) Since $C$ is continuous and linear, $h^{-1}(T(h)Cx-Cx)=C\,h^{-1}(T(h)x-x)\to-CAx$ as $h\downarrow0$.
+(c) The right-hand difference quotient at $t$ equals $T(t)h^{-1}(T(h)x-x)\to-T(t)Ax$. For $0<h\le t$, the left-hand quotient is $h^{-1}(T(t)x-T(t-h)x)=T(t-h)h^{-1}(T(h)x-x)$, which tends to $-T(t)Ax$ by uniform boundedness and strong continuity of $T$ on $[0,t]$. Integrating the derivative from $0$ to $t$ yields the integral formula.
+(d) Setting $y=\int_0^tT(s)x\,ds$, we have $T(h)y-y=\int_t^{t+h}T(s)x\,ds-\int_0^hT(s)x\,ds$, so dividing by $h$ and letting $h\downarrow0$ gives $T(t)x-x$.
+(e) Writing $h^{-1}(e^{ch}T(h)x-x)=e^{ch}h^{-1}(T(h)x-x)+h^{-1}(e^{ch}-1)x$ shows that existence of the limit is unchanged and shifts the limit by $cx$.
+\end{proof}
+
+\begin{theorem}\label{thm:closed-dense}
+The negative generator of a $C_0$-semigroup on a complex Banach space is closed and densely defined.
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.GeneratorClosedDense.dense_domain}, \lean{BeurlingKatoRevisited.GeneratorClosedDense.isClosed_graph_negGen}, \lean{BeurlingKatoRevisited.GeneratorClosedDense.negGen_isClosed}.}
+
+\begin{proof}
+By Proposition~\ref{prop:c0-basic}(d), the ergodic averages $t^{-1}\int_0^tT(s)x\,ds$ lie in $\dom$ and converge to $x$ as $t\downarrow0$, proving density. If $x_n\in\dom$ satisfy $x_n\to x$ and $Ax_n\to y$, passing to the limit in $T(t)x_n-x_n=-\int_0^tT(s)Ax_n\,ds$ gives $T(t)x-x=-\int_0^tT(s)y\,ds$ for every $t>0$; dividing by $t$ and letting $t\downarrow0$ yields $x\in\dom$ and $Ax=y$.
+\end{proof}
+
+\begin{definition}\label{def:bounded-inverse}
+Let $A:\dom\to X$ be a linear operator defined on a subspace $\dom\subseteq X$, and let $z\in\C$. An operator $R\in\cL(X)$ is called a \emph{bounded inverse of $z+A$} if $RX\subseteq\dom$, $(z+A)Rx=x$ for all $x\in X$, and $R(z+A)y=y$ for all $y\in\dom$.
+\end{definition}
+
+\formal{\lean{BeurlingKatoRevisited.SectorialExtension.IsBoundedInverse}.}
+
+\begin{lemma}[Uniqueness and Neumann perturbation]\label{lem:neumann}
+Bounded inverses of $z+A$ are unique when they exist. Suppose $X$ is complete, $R_0\in\cL(X)$ is a bounded inverse of $z_0+A$ with $\norm{R_0}\le B$, and $\abs{z-z_0}B<1$. Then $R_0(I+(z-z_0)R_0)^{-1}$ is a bounded inverse of $z+A$ of norm at most $B/(1-\abs{z-z_0}B)$.
+\end{lemma}
+
+\formal{\lean{BeurlingKatoRevisited.SectorialExtension.IsBoundedInverse.unique}, \lean{BeurlingKatoRevisited.SectorialExtension.IsBoundedInverse.perturb}, \lean{BeurlingKatoRevisited.SectorialExtension.IsBoundedInverse.norm_perturb_le}.}
+
+\begin{proof}
+If $R_1,R_2$ are bounded inverses of $z+A$, then $R_1=R_1(z+A)R_2=R_2$. Under $\abs{z-z_0}B<1$, the Neumann series makes $I+(z-z_0)R_0$ invertible in $\cL(X)$ with $\norm{(I+(z-z_0)R_0)^{-1}}\le(1-\abs{z-z_0}B)^{-1}$. Since $(z+A)R_0u=(I+(z-z_0)R_0)u$ for $u\in X$ and $R_0(z+A)y=(I+(z-z_0)R_0)y$ for $y\in\dom$, composing on the right (and using that $(I+(z-z_0)R_0)^{-1}$ commutes with $R_0$) gives both inverse identities.
+\end{proof}
+
+\begin{definition}\label{def:sectorial}
+Let $\theta\in[0,\pi)$ and $M_{\mathrm{sec}}\ge0$. A linear operator $A:\dom\to X$ is \emph{sectorial of angle $\theta$ with constant $M_{\mathrm{sec}}$} if for every $z\in\C\setminus\{0\}$ with $\abs{\arg z}\le\pi-\theta$ the operator $z+A$ admits a bounded inverse $(z+A)^{-1}$ satisfying $\abs{z}\,\norm{(z+A)^{-1}}\le M_{\mathrm{sec}}$. Whenever this holds, we set $R(\lambda)=(\lambda-A)^{-1}=-(-\lambda+A)^{-1}$ for $\lambda\ne0$ with $\abs{\arg(-\lambda)}\le\pi-\theta$, and $J(t)=(1+tA)^{-1}=t^{-1}(t^{-1}+A)^{-1}$ for $t>0$.
+\end{definition}
+
+\formal{\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.res}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.Jop}.}
+
+Here $\arg$ takes values in $(-\pi,\pi]$. Definition~\ref{def:sectorial} imposes the resolvent bound directly on the closed exterior sector $\abs{\arg z}\le\pi-\theta$: in standard functional-calculus notation (e.g.\ \cite[Section~2.1]{Haase2006}, \cite{BattyGomilkoTomilov2023,BorichevGomilkoTomilov2026}), membership in $\operatorname{Sect}(\theta_0)$ corresponds to satisfying Definition~\ref{def:sectorial} for every $\theta\in(\theta_0,\pi)$ (note that at $\theta=0$ the condition $\abs{\arg z}\le\pi$ covers all $z\in\C\setminus\{0\}$, which forces $\sigma(A)\subseteq\{0\}$). In existential statements such as ``$A$ is sectorial of some angle $\theta\in[0,\pi/2)$'' in Theorem~\ref{thm:A}, the two conventions coincide.
+
+%======================================================================
+\section{One-point Kato sufficiency}\label{sec:onepoint}
+%======================================================================
+
+Throughout this section $X$ is a complex Banach space, $T$ is a $C_0$-semigroup on $X$, and $A$ is its negative generator.
+
+\subsection{Twisted Duhamel integrals and hitting times}
+For $\xi\in\R$ and $t\ge0$, consider the twisted convolution integral
+\[
+Q_t(\xi)x=\int_0^te^{i\xi(t-s)}T(s)x\,ds\qquad(x\in X).
+\]
+Whenever $\norm{T(s)}\le M$ on $[0,t]$, one has $\norm{Q_t(\xi)}\le tM$.
+
+\formal{\lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.twistedIntegral}, \lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.norm_twistedIntegral_le}.}
+
+\begin{lemma}[Twisted Duhamel identity]\label{lem:duhamel}
+For every $x\in X$, $Q_t(\xi)x\in\dom$ and $(i\xi+A)Q_t(\xi)x=e^{i\xi t}x-T(t)x$. For every $y\in\dom$, $Q_t(\xi)(i\xi+A)y=e^{i\xi t}y-T(t)y$.
+\end{lemma}
+
+\formal{\lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.twistedIntegral_mem_domain}, \lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.duhamel_left}, \lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.duhamel_right}.}
+
+\begin{proof}
+Observe that $Q_t(\xi)x=e^{i\xi t}\int_0^tT_{-i\xi}(s)x\,ds$, where $T_{-i\xi}(s)=e^{-i\xi s}T(s)$ has negative generator $A+i\xi$ by Proposition~\ref{prop:c0-basic}(e). Applying Proposition~\ref{prop:c0-basic}(d) to $T_{-i\xi}$ and multiplying by $e^{i\xi t}$ yields the first identity; the second follows because $Q_t(\xi)$ commutes with all $T(h)$ and hence with $A$ on $\dom$ by Proposition~\ref{prop:c0-basic}(b).
+\end{proof}
+
+Fix $\varphi_0\in(0,2\pi)$ and put $\zeta=e^{i\varphi_0}\in\Tc\setminus\{1\}$. Following the continuous-time hitting-time idea (compare \cite{Kato1970} and its discrete counterpart \cite[Lemma~5.4]{BorichevGomilkoTomilov2026}), define for each real $\xi\ne0$
+\[
+t(\xi)=\begin{cases}\varphi_0/\xi,&\xi>0,\\(2\pi-\varphi_0)/\abs{\xi},&\xi<0.\end{cases}
+\]
+Then $e^{i\xi t(\xi)}=\zeta$ (since $\xi t(\xi)=\varphi_0-2\pi$ for $\xi<0$) and $0<t(\xi)\le2\pi/\abs{\xi}$.
+
+\formal{\lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.hittingTime}, \lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.exp_hittingTime}, \lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.hittingTime_pos}, \lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.hittingTime_le}.}
+
+\begin{lemma}\label{lem:twisted-resolvent}
+Let $\tau\ge0$ and $\xi\in\R$ satisfy $e^{i\xi\tau}=\zeta$, and suppose that $\zeta-T(\tau)$ is invertible in $\cL(X)$. Then $R=Q_\tau(\xi)(\zeta-T(\tau))^{-1}$ is a bounded inverse of $i\xi+A$. If $\norm{T(s)}\le M$ on $[0,\tau]$ and $\norm{(\zeta-T(\tau))^{-1}}\le K$, then $\norm{R}\le\tau MK$.
+\end{lemma}
+
+\formal{\lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.twistedResolvent_right_inverse}, \lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.twistedResolvent_left_inverse}, \lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.norm_twistedResolvent_le}.}
+
+\begin{proof}
+Since $(\zeta-T(\tau))^{-1}$ commutes with every $T(h)$, it preserves $\dom$ and commutes with $A$ on $\dom$. Lemma~\ref{lem:duhamel} therefore gives $(i\xi+A)Rx=(\zeta-T(\tau))(\zeta-T(\tau))^{-1}x=x$ for $x\in X$, and $R(i\xi+A)y=Q_\tau(\xi)(i\xi+A)(\zeta-T(\tau))^{-1}y=y$ for $y\in\dom$.
+\end{proof}
+
+\begin{theorem}[Imaginary-axis resolvent bounds]\label{thm:imag-axis}
+Let $\varphi_0\in(0,2\pi)$ and $\zeta=e^{i\varphi_0}$.
+\begin{enumerate}[label=\textup{(\alph*)}]
+\item \emph{Global.} If $\norm{T(t)}\le M$ for all $t\ge0$ and $\zeta-T(t)$ is invertible with $\norm{(\zeta-T(t))^{-1}}\le K$ for all $t>0$, then for every real $\xi\ne0$ the operator $i\xi+A$ admits a bounded inverse of norm at most $2\pi MK/\abs{\xi}$.
+\item \emph{Local.} If $\delta>0$, $\norm{T(t)}\le M_1$ for $0\le t\le\delta$, and $\zeta-T(t)$ is invertible with $\norm{(\zeta-T(t))^{-1}}\le K$ for $0<t<\delta$, then for every real $\xi$ with $\abs{\xi}>2\pi/\delta$ the operator $i\xi+A$ admits a bounded inverse of norm at most $2\pi M_1K/\abs{\xi}$.
+\end{enumerate}
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.global_kato_onePoint_imagResolvent}, \lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.local_kato_onePoint_imagResolvent}, \lean{BeurlingKatoRevisited.OnePointSectorial.onePoint_isBoundedInverse_imag}.}
+
+\begin{proof}
+Apply Lemma~\ref{lem:twisted-resolvent} at the hitting time $\tau=t(\xi)\le2\pi/\abs{\xi}$, noting in (b) that $\abs{\xi}>2\pi/\delta$ guarantees $0<t(\xi)<\delta$.
+\end{proof}
+
+\subsection{Laplace resolvent and sector extension}
+
+\begin{proposition}[Laplace resolvent]\label{prop:laplace-resolvent}
+If $\norm{T(t)}\le M$ for all $t\ge0$, then for every $z\in\C$ with $\Re z>0$ the improper Bochner integral $R(z)x=\int_0^\infty e^{-zs}T(s)x\,ds$ defines a bounded inverse of $z+A$ satisfying $\norm{R(z)}\le M/\Re z$.
+\end{proposition}
+
+\formal{\lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.laplace_resolvent}, \lean{BeurlingKatoRevisited.OnePointSectorial.laplace_isBoundedInverse}.}
+
+\begin{proof}
+Absolute convergence and the norm estimate $\norm{R(z)}\le M/\Re z$ are immediate. Applying Proposition~\ref{prop:c0-basic}(d) to the rescaled semigroup $T_{-z}$ (with negative generator $z+A$) gives $(z+A)\int_0^te^{-zs}T(s)x\,ds=x-e^{-zt}T(t)x$; letting $t\to\infty$ and invoking closedness of $A$ (Theorem~\ref{thm:closed-dense}) yields $R(z)x\in\dom$ and $(z+A)R(z)x=x$. Since $R(z)$ commutes with all $T(h)$, it commutes with $A$ on $\dom$, giving $R(z)(z+A)y=y$ for $y\in\dom$.
+\end{proof}
+
+\begin{theorem}[Extension from the imaginary axis to an obtuse sector]\label{thm:sector-extension}
+Let $X$ be a complex Banach space and $A:\dom\to X$ be linear. Let $C_0>0$ and $M\in\R$, and assume:
+\begin{enumerate}[label=\textup{(\roman*)}]
+\item for every real $\xi\ne0$, $i\xi+A$ has a bounded inverse of norm at most $C_0/\abs{\xi}$;
+\item for every $z\in\C$ with $\Re z>0$, $z+A$ has a bounded inverse of norm at most $M/\Re z$.
+\end{enumerate}
+Then for every $z\ne0$ satisfying $-2C_0\Re z\le\abs{\Im z}$---and in particular whenever $\abs{\arg z}\le\pi/2+\arctan(1/(2C_0))$---the operator $z+A$ admits a bounded inverse $R$ with $\abs{z}\norm{R}\le\max(1,M)\sqrt{1+4C_0^2}$.
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.SectorialExtension.imagResolvent_to_sectorial}, \lean{BeurlingKatoRevisited.SectorialExtension.neg_two_mul_re_le_abs_im_of_abs_arg_le}, \lean{BeurlingKatoRevisited.SectorialExtension.imagResolvent_to_sectorial_arg}.}
+
+\begin{proof}
+Write $z=x+iy\ne0$. If $x>0$ and $\abs{y}\le2C_0x$, then (ii) gives $\norm{R}\le M/x$ while $\abs{z}\le x\sqrt{1+4C_0^2}$. In the complementary region where $-2C_0x\le\abs{y}$ and either $x\le0$ or $\abs{y}>2C_0x$, we have $\abs{y}\ge2C_0\abs{x}$ and $y\ne0$. Perturbing the inverse at $iy$ from (i), which has norm at most $B=C_0/\abs{y}$, by $z-iy=x$ satisfies $\abs{x}B\le1/2$; Lemma~\ref{lem:neumann} produces a bounded inverse of norm at most $2C_0/\abs{y}$, and $\abs{z}\cdot(2C_0/\abs{y})\le\sqrt{1+4C_0^2}$ because $x^2+y^2\le y^2(1+1/(4C_0^2))$. Finally, $\abs{\arg z}\le\pi/2+\arctan(1/(2C_0))$ implies $\abs{x}/\abs{y}\le1/(2C_0)$ whenever $x<0$.
+\end{proof}
+
+\begin{theorem}[One-point Kato sufficiency]\label{thm:one-point}
+Let $T$ be a $C_0$-semigroup on a complex Banach space with $\norm{T(t)}\le M$ for all $t\ge0$. Fix $\varphi_0\in(0,2\pi)$ and $\zeta=e^{i\varphi_0}$, and assume that $\zeta-T(t)$ is invertible with $\norm{(\zeta-T(t))^{-1}}\le K$ for every $t>0$. Then for every $z\ne0$ satisfying
+\[
+\abs{\arg z}\le\frac{\pi}{2}+\arctan\frac{1}{4\pi MK},
+\]
+the operator $z+A$ admits a bounded inverse $R$ with $\abs{z}\norm{R}\le\max(1,M)\sqrt{1+16\pi^2M^2K^2}$. In particular, $A$ is sectorial of angle $\pi/2-\arctan(1/(4\pi MK))<\pi/2$.
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.OnePointSectorial.onePoint_sectorial}, \lean{BeurlingKatoRevisited.DefectSufficiency.onePoint_sectorial'}, \lean{BeurlingKatoRevisited.MainEquivalences.isSectorial_of_sector_bound}.}
+
+\begin{proof}
+Combine Theorem~\ref{thm:imag-axis}(a), Proposition~\ref{prop:laplace-resolvent}, and Theorem~\ref{thm:sector-extension} with $C_0=2\pi MK$.
+\end{proof}
+
+\begin{remark}
+When $X\ne\{0\}$, $\norm{T(0)}=1$ forces $M\ge1$ and $K>0$. The declaration \lean{BeurlingKatoRevisited.DefectSufficiency.onePoint_sectorial'} avoids assuming $M>0$ or $K>0$ explicitly by dominating them with $\max(1,M)$ and $\max(1,K)$ (the statement on $X=\{0\}$ being trivial).
+\end{remark}
+
+%======================================================================
+\section{Divided differences and defect sufficiency}\label{sec:defect}
+%======================================================================
+
+\subsection{Algebraic divided-difference transfer}
+For a polynomial $P(z)=\sum_{k=0}^dp_kz^k$ and a scalar $\zeta\in\C$, consider the divided-difference quotient
+\[
+Q(z)=\frac{P(\zeta)-P(z)}{\zeta-z}=\sum_{k=0}^dp_k\sum_{0\le i<k}z^i\zeta^{k-1-i}.
+\]
+Then $P(\zeta)-P(z)=(\zeta-z)Q(z)$, $\deg Q<d$, and when $\abs{\zeta}\le1$ the coefficients $q_j$ of $Q$ satisfy $\sum_j\abs{q_j}\le\sum_{k=0}^dk\abs{p_k}$ (compare \cite[Theorem~2.2]{Fackler2013} and \cite[Lemma~5.3]{BorichevGomilkoTomilov2026}).
+
+\formal{\lean{BeurlingKatoRevisited.SectorialExtension.divDiff}, \lean{BeurlingKatoRevisited.SectorialExtension.C_eval_sub_eq_mul_divDiff}, \lean{BeurlingKatoRevisited.SectorialExtension.sum_norm_coeff_divDiff_le}.}
+
+\begin{lemma}[Resolvent transfer]\label{lem:transfer}
+Let $\mathcal A$ be a unital complex Banach algebra, $T\in\mathcal A$, $P(z)=\sum_{k=0}^dp_kz^k$ a polynomial of degree $d$, and $\zeta\in\C$ with $\abs{\zeta}\le1$. If $\norm{T^i}\le M$ for all $0\le i<d$ and $\norm{P(T)}\le\rho<\abs{P(\zeta)}$, then $\zeta-T$ is invertible in $\mathcal A$ and
+\[
+\norm{(\zeta-T)^{-1}}\le\frac{M\sum_{k=0}^dk\abs{p_k}}{\abs{P(\zeta)}-\rho}.
+\]
+The same estimate holds uniformly across any family $(T_t)_{t\in J}\subseteq\mathcal A$ satisfying the hypotheses with common constants $M$ and $\rho$.
+\end{lemma}
+
+\formal{\lean{BeurlingKatoRevisited.SectorialExtension.isUnit_algebraMap_sub_of_norm_aeval_lt}, \lean{BeurlingKatoRevisited.SectorialExtension.norm_inverse_algebraMap_sub_le}, \lean{BeurlingKatoRevisited.SectorialExtension.family_isUnit_and_norm_inverse_le}.}
+
+\begin{proof}
+In $\mathcal A$ we have $P(\zeta)1-P(T)=(\zeta1-T)Q(T)=Q(T)(\zeta1-T)$. Since $\norm{P(T)}\le\rho<\abs{P(\zeta)}$, the Neumann series shows that $P(\zeta)1-P(T)$ is invertible with $\norm{(P(\zeta)1-P(T))^{-1}}\le(\abs{P(\zeta)}-\rho)^{-1}$. Consequently $(\zeta1-T)^{-1}=Q(T)(P(\zeta)1-P(T))^{-1}$, and $\norm{Q(T)}\le M\sum_j\abs{q_j}\le M\sum_kk\abs{p_k}$.
+\end{proof}
+
+\subsection{Detection of \texorpdfstring{$\abs{w(1)}$}{|w(1)|} at small times}
+
+\begin{lemma}[Small-time value detection]\label{lem:detection}
+Let $X\ne\{0\}$ and let $T:(0,\infty)\to\cL(X)$ satisfy $T(t)x\to x$ as $t\downarrow0$ for all $x\in X$ and $\norm{T(t)}\le K$ for small $t>0$. Then for every polynomial $w$ and every $N\in\N$, $\abs{w(1)}^N\le\liminf_{t\downarrow0}\norm{w(T(t))^N}$. In particular, if $\norm{w(T(t))^N}\le\rho$ on $(0,\delta)$ for some $\delta>0$ and $\rho<\abs{w(\zeta)}^N$, then $\abs{w(1)}<\abs{w(\zeta)}$ and hence $\zeta\ne1$.
+\end{lemma}
+
+\formal{\lean{BeurlingKatoRevisited.SectorialExtension.eventually_norm_eval_one_pow_sub_le}, \lean{BeurlingKatoRevisited.SectorialExtension.norm_eval_one_pow_le_of_forall_Ioo}, \lean{BeurlingKatoRevisited.SectorialExtension.norm_eval_one_lt_of_forall_Ioo}.}
+
+\begin{proof}
+Local uniform boundedness and strong convergence $T(t)\to I$ imply $T(t)^k\to I$ strongly for each $k\in\N$, whence $w(T(t))^Nx\to w(1)^Nx$ for every unit vector $x\in X$.
+\end{proof}
+
+\subsection{Global and local defect criteria}
+
+\begin{theorem}[Global polynomial defect criterion]\label{thm:global-defect}
+Let $X\ne\{0\}$ be a complex Banach space and $T$ a $C_0$-semigroup on $X$ with $\norm{T(t)}\le M$ for all $t\ge0$. Suppose $w$ is a polynomial, $N\in\N$, and $\norm{w(T(t))^N}\le\rho$ for all $t>0$, where $\rho<\abs{w(\zeta)}^N$ for some $\zeta\in\Tc$ \textup{(}equivalently, $\rho<\winf^N$\textup{)}. Then $A$ is sectorial of some angle $\theta\in[0,\pi/2)$: specifically, there exist $C_0>0$ and $M_{\mathrm{sec}}\ge0$ such that $z+A$ has a bounded inverse $R$ with $\abs{z}\norm{R}\le M_{\mathrm{sec}}$ whenever $z\ne0$ and $\abs{\arg z}\le\pi/2+\arctan(1/(2C_0))$.
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.DefectSufficiency.global_defect_implies_sectorial}, \lean{BeurlingKatoRevisited.DefectSufficiency.exists_unitCircle_lt_iff}, \lean{BeurlingKatoRevisited.MainEquivalences.exists_isSectorial_of_polynomial_bound}.}
+
+\begin{proof}
+By Lemma~\ref{lem:detection}, $\zeta\ne1$, so $\zeta=e^{i\varphi_0}$ with $\varphi_0\in(0,2\pi)$. Since $\norm{T(t)^i}=\norm{T(it)}\le M$, Lemma~\ref{lem:transfer} applied to $P=w^N=\sum_kp_kz^k$ gives $\norm{(\zeta-T(t))^{-1}}\le K:=M\sum_kk\abs{p_k}/(\abs{w(\zeta)}^N-\rho)$ for all $t>0$, and Theorem~\ref{thm:one-point} applies (in the formal theorem, $M$ and $K$ are replaced by $\max(1,M)$ and $\max(1,K)$ so that no positivity hypothesis on $M$ is needed).
+\end{proof}
+
+\begin{remark}
+When $N=0$ and $X\ne\{0\}$, $\norm{w(T(t))^0}=\norm{I}=1=\abs{w(\zeta)}^0$, so the strict inequality $\rho<\abs{w(\zeta)}^N$ forces $N\ge1$ automatically.
+\end{remark}
+
+\begin{theorem}[Local one-point criterion]\label{thm:local-onepoint}
+Let $T$ be a $C_0$-semigroup on a complex Banach space satisfying $\norm{T(t)}\le Me^{\omega_0t}$ for all $t\ge0$. Fix $\varphi_0\in(0,2\pi)$, $\zeta=e^{i\varphi_0}$, and $\delta>0$, and assume that $\zeta-T(t)$ is invertible with $\norm{(\zeta-T(t))^{-1}}\le K$ for all $0<t<\delta$. Then for every $\omega>\omega_0$ there exist $C_0>0$ and $M_{\mathrm{sec}}\ge0$ such that for all $z\ne0$ with $\abs{\arg z}\le\pi/2+\arctan(1/(2C_0))$ the shifted operator $(z+\omega)+A$ admits a bounded inverse $R$ satisfying $\abs{z}\norm{R}\le M_{\mathrm{sec}}$. In particular, $A+\omega$ is sectorial of angle less than $\pi/2$ for every $\omega>\omega_0$.
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.DefectSufficiency.local_onePoint_shifted_sectorial}, \lean{BeurlingKatoRevisited.DefectSufficiency.isBoundedInverse_add_smul_subtype_iff}.}
+
+\begin{proof}
+Fix $\omega>\omega_0$ and set $M_1=Me^{\abs{\omega_0}\delta}$, so $\norm{T(t)}\le M_1$ on $[0,\delta]$. Since $e^{-\omega_0t}T(t)$ is bounded by $M$ and has negative generator $A+\omega_0$, Proposition~\ref{prop:laplace-resolvent} shows that $(z+\omega)+A=(z+\omega-\omega_0)+(A+\omega_0)$ has a bounded inverse of norm at most $M/(\Re z+\omega-\omega_0)$ whenever $\Re z>\omega_0-\omega$; in particular, on $\Re z>0$ its norm is at most $M/\Re z$, and along the imaginary axis $z=i\xi$ its norm is at most $M/(\omega-\omega_0)$. On the other hand, for $\abs{\xi}>2\pi/\delta$, Theorem~\ref{thm:imag-axis}(b) gives $\norm{(i\xi+A)^{-1}}\le2\pi M_1K/\abs{\xi}$; perturbing by the real shift $\omega$ via Lemma~\ref{lem:neumann} yields $\norm{(i\xi+\omega+A)^{-1}}\le4\pi M_1K/\abs{\xi}$ provided $\abs{\xi}>\Xi:=\max(2\pi/\delta,4\pi M_1K\abs{\omega})$. On the remaining compact frequency interval $0<\abs{\xi}\le\Xi$, the half-plane estimate gives $\norm{(i\xi+\omega+A)^{-1}}\le M/(\omega-\omega_0)\le M\Xi/((\omega-\omega_0)\abs{\xi})$. Applying Theorem~\ref{thm:sector-extension} to $A+\omega$ with $C_0=\max(1,4\pi M_1K,M\Xi/(\omega-\omega_0))$ completes the proof.
+\end{proof}
+
+\begin{theorem}[Existential local criterion without growth assumptions]\label{thm:local-existential}
+Under the local resolvent hypothesis of Theorem~\ref{thm:local-onepoint}, without any a priori growth bound on $T$, there exists $\omega\in\R$ such that $A+\omega$ is sectorial of angle less than $\pi/2$.
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.DefectSufficiency.local_defect_implies_shifted_sectorial}.}
+
+\begin{proof}
+Proposition~\ref{prop:c0-basic}(a) supplies $M,\omega_0\in\R$ with $\norm{T(t)}\le Me^{\omega_0t}$; take $\omega=\omega_0+1$ in Theorem~\ref{thm:local-onepoint}.
+\end{proof}
+
+\begin{theorem}[Local polynomial defect criterion]\label{thm:local-defect}
+Let $X\ne\{0\}$, $\norm{T(t)}\le Me^{\omega_0t}$ for all $t\ge0$, $w$ be a polynomial, $N\in\N$, and $\delta>0$. If $\norm{w(T(t))^N}\le\rho$ for all $0<t<\delta$, where $\rho<\abs{w(\zeta)}^N$ for some $\zeta\in\Tc$, then for every $\omega>\omega_0$ the shifted operator $A+\omega$ is sectorial of angle less than $\pi/2$ in the explicit sense of Theorem~\ref{thm:local-onepoint}.
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.DefectSufficiency.local_polynomial_defect_implies_shifted_sectorial}.}
+
+\begin{proof}
+Lemma~\ref{lem:detection} ensures $\zeta\ne1$. On $(0,\delta)$ and for $0\le i<\deg(w^N)$, one has $\norm{T(t)^i}=\norm{T(it)}\le Me^{\abs{\omega_0}\deg(w^N)\delta}$, so Lemma~\ref{lem:transfer} provides a uniform bound on $\norm{(\zeta-T(t))^{-1}}$ for $0<t<\delta$ and Theorem~\ref{thm:local-onepoint} applies.
+\end{proof}
+
+%======================================================================
+\section{Uniqueness of the Laplace transform}\label{sec:laplace}
+%======================================================================
+
+\begin{theorem}\label{thm:laplace-uniqueness}
+Let $E$ be a complex Banach space and $f:(0,\infty)\to E$ be continuous. If $f$ is bounded and $\int_0^\infty e^{-zs}f(s)\,ds=0$ for all real $z>0$, then $f(s)=0$ for all $s>0$. More generally, if $\norm{f(s)}\le Ce^{\omega s}$ on $(0,\infty)$ and $\int_0^\infty e^{-zs}f(s)\,ds=0$ for all real $z>z_0$ \textup{(}where $z_0\ge\omega$\textup{)}, then $f=0$ on $(0,\infty)$.
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.LaplaceUniqueness.eq_zero_of_laplace_eq_zero}, \lean{BeurlingKatoRevisited.LaplaceUniqueness.eqOn_of_laplace_eq}, \lean{BeurlingKatoRevisited.LaplaceUniqueness.eq_zero_of_laplace_eq_zero_of_exp_bound}.}
+
+\begin{proof}
+In the bounded case, define $\phi:(0,\infty)\to E$ by $\phi(u)=f(-\log u)$ for $u\in(0,1)$ and $\phi(u)=0$ for $u\ge1$. Under $u=e^{-s}$, the Mellin transform $\mathcal M\phi(z)=\int_0^\infty u^{z-1}\phi(u)\,du$ coincides with $\int_0^\infty e^{-zs}f(s)\,ds$ for $\Re z>0$. Because $\phi$ is bounded and supported in $(0,1)$, $\mathcal M\phi$ is holomorphic on $\{\Re z>0\}$; since it vanishes on $(0,\infty)$, it vanishes identically on $\{\Re z>0\}$ by the identity theorem. Mellin inversion along the vertical line $\Re z=1$ recovers $\phi(u)=0$ at every point of continuity $u\in(0,1)$, whence $f=0$. The exponentially bounded case reduces to the bounded case upon replacing $f(s)$ by $e^{-\omega's}f(s)$ with $\omega'>\max(\omega,z_0)$.
+\end{proof}
+
+%======================================================================
+\section{The Dunford two-point bridge}\label{sec:bridge}
+%======================================================================
+
+Throughout this section $X$ is a complex Banach space and $A:\dom\to X$ is sectorial of angle $\theta\in[0,\pi)$ with constant $M_{\mathrm{sec}}$. Starting in Theorem~\ref{thm:two-point}, we specialize to $\theta<\pi/2$ and a $C_0$-semigroup with negative generator $A$.
+
+\subsection{Sectorial resolvents and boundary contours}
+
+\begin{lemma}\label{lem:resolvent-holomorphic}
+On $\{z\ne0:\abs{\arg z}\le\pi-\theta\}$, the resolvent identity $(z+A)^{-1}-(w+A)^{-1}=(w-z)(z+A)^{-1}(w+A)^{-1}$ holds, $z\mapsto(z+A)^{-1}$ is norm-continuous, and on the open sector $\{\abs{\arg z}<\pi-\theta\}$ it is complex differentiable with derivative $-(z+A)^{-2}$. Moreover, $\norm{J(t)}\le M_{\mathrm{sec}}$ for all $t>0$, and $\norm{R(\lambda)}\le M_{\mathrm{sec}}/\abs{\lambda}$ for all $\lambda\ne0$ with $\abs{\arg(-\lambda)}\le\pi-\theta$.
+\end{lemma}
+
+\formal{\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.isBoundedInverse_sub_eq}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.continuousOn}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.hasDerivAt}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.norm_Jop_le}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.norm_res_le}.}
+
+\begin{proof}
+The resolvent identity is purely algebraic from Definition~\ref{def:bounded-inverse}; norm continuity and complex differentiability follow from it and $\norm{(z+A)^{-1}}\le M_{\mathrm{sec}}/\abs{z}$. For $J(t)=t^{-1}(t^{-1}+A)^{-1}$, apply the sectorial bound at $z=t^{-1}>0$.
+\end{proof}
+
+For $\varphi\in\R$, a scalar kernel $f:\C\to\C$, and an operator family $F:\C\to\cL(X)$, we write the ray integral as $\int_0^\infty f(re^{i\varphi})F(re^{i\varphi})e^{i\varphi}\,dr$. For $0<\psi<\pi/2$, we define the sector-boundary operator integral
+\[
+\Iint(f;F)=\frac{1}{2\pi i}\Bigl(\int_0^\infty f(re^{-i\psi})F(re^{-i\psi})e^{-i\psi}\,dr-\int_0^\infty f(re^{i\psi})F(re^{i\psi})e^{i\psi}\,dr\Bigr),
+\]
+representing $(2\pi i)^{-1}\int_{\partial\Sigma_\psi}f(\lambda)F(\lambda)\,d\lambda$ along the boundary of $\Sigma_\psi=\{\abs{\arg\lambda}<\psi\}$ oriented from $\infty e^{i\psi}$ through $0$ to $\infty e^{-i\psi}$ (positively enclosing $\Sigma_\psi$). When $F=R$, we write simply $\Iint(f)$. Whenever $\theta<\psi<\pi/2$, both rays $\arg\lambda=\pm\psi$ lie in the closed exterior domain $\abs{\arg(-\lambda)}\le\pi-\theta$, where $R(\lambda)$ is continuous and satisfies $\norm{R(\lambda)}\le M_{\mathrm{sec}}/\abs{\lambda}$.
+
+\formal{\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.rayIntegral}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.sectorBoundaryIntegral}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.RayResolventBound}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.rayResolventBound}.}
+
+In the logarithmic coordinate $\lambda=e^{x+i\varphi}$ ($x\in\R$), a ray integral takes the form
+\[
+\int_\R e^{x+i\varphi}f(e^{x+i\varphi})F(e^{x+i\varphi})\,dx,
+\]
+converting angular rotation of rays into horizontal translation across a strip.
+
+\begin{lemma}[Cauchy's theorem on a strip]\label{lem:strip}
+Let $E$ be a complex Banach space, $a\le b$, and $G:\C\to E$ be complex differentiable at every point of the closed strip $a\le\Im w\le b$. Assume there exist $C,x_1,x_2\in\R$ such that $\norm{G(w)}\le Ce^{\Re w}$ for $\Re w\le x_1$ and $\norm{G(w)}\le Ce^{-\Re w}$ for $\Re w\ge x_2$ in the strip. Then $\int_\R G(x+ia)\,dx=\int_\R G(x+ib)\,dx$.
+\end{lemma}
+
+\formal{\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.integral_line_eq_of_strip}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.rayIntegral_eq_integral_lineFun}.}
+
+\begin{proof}
+Apply Cauchy's integral theorem to the rectangles $[-n,n]\times[a,b]$; the vertical segments have norm at most $(b-a)Ce^{-n}\to0$ as $n\to\infty$.
+\end{proof}
+
+\begin{lemma}[Logarithmic ray residue]\label{lem:scalar-log}
+For $p>0$, let $s_p(\lambda)=(\lambda-1)^{-1}-(\lambda+p)^{-1}$. Then
+\[
+\int_0^\infty s_p(re^{i\varphi})e^{i\varphi}\,dr=\begin{cases}\log p-\pi i,&0<\varphi<\pi,\\\log p+\pi i,&-\pi<\varphi<0.\end{cases}
+\]
+\end{lemma}
+
+\formal{\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.integral_lineFun_sP_pos}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.integral_lineFun_sP_neg}.}
+
+\begin{proof}
+Along the ray $\lambda=re^{i\varphi}$ ($\varphi\in(-\pi,\pi)\setminus\{0\}$), the ratio $(\lambda-1)/(\lambda+p)=1-(1+p)/(\lambda+p)$ avoids $(-\infty,0]$, so $\log((\lambda-1)/(\lambda+p))$ is a primitive tending to $0$ as $r\to\infty$ and to $\log(-1/p)=-\log p\pm\pi i$ as $r\downarrow0$, with the sign determined by $\operatorname{sgn}\varphi$.
+\end{proof}
+
+\subsection{Resolvent contour identity and Laplace transform}
+
+\begin{proposition}\label{prop:kdiff}
+Let $0\le\theta<\psi<\pi/2$ and $a,b>0$. Then
+\[
+\Iint\Bigl(\frac{1}{1+a\lambda}-\frac{1}{1+b\lambda}\Bigr)=J(a)-J(b).
+\]
+\end{proposition}
+
+\formal{\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.res_mul_Jop}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.kdiff_smul_res_eq}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.sectorBoundaryIntegral_kdiff}.}
+
+\begin{proof}
+For $1+a\lambda\ne0$, the resolvent identity gives $R(\lambda)J(a)=(1+a\lambda)^{-1}(R(\lambda)+aJ(a))=(1+a\lambda)^{-1}R(\lambda)+(\lambda+a^{-1})^{-1}J(a)$. Subtracting the same identity for $b$ and adding and subtracting $(\lambda-1)^{-1}(J(a)-J(b))$ yields
+\[
+\Bigl(\frac{1}{1+a\lambda}-\frac{1}{1+b\lambda}\Bigr)R(\lambda)=h(\lambda)+s_{1/a}(\lambda)J(a)-s_{1/b}(\lambda)J(b),
+\]
+where $h(\lambda)=\bigl(R(\lambda)-(\lambda-1)^{-1}I\bigr)(J(a)-J(b))$. Now $h$ is holomorphic on $\{\lambda\notin\{0,1\}:\abs{\arg(-\lambda)}<\pi-\theta\}$, decays as $O(\abs{\lambda}^{-2})$ as $\abs{\lambda}\to\infty$, and remains bounded near $\lambda=0$ because $J(a)-J(b)=(b-a)AJ(a)J(b)$ and $R(\lambda)A=\lambda R(\lambda)-I$ on $\dom$. Under $\lambda=e^w$, $w\mapsto e^wh(e^w)$ is holomorphic on a neighbourhood of the strip $\psi\le\Im w\le2\pi-\psi$ (which avoids both the sector $\abs{\arg\lambda}\le\theta$ and the point $\lambda=1$) and decays as $O(e^{-\abs{\Re w}})$ as $\Re w\to\pm\infty$. By Lemma~\ref{lem:strip}, the ray integrals of $h$ at angles $\psi$ and $2\pi-\psi\equiv-\psi\pmod{2\pi}$ cancel identically. Applying Lemma~\ref{lem:scalar-log} to $s_{1/a}$ and $s_{1/b}$ gives $(2\pi i)^{-1}((\log p+\pi i)-(\log p-\pi i))=1$ for each scalar factor, leaving $J(a)-J(b)$.
+\end{proof}
+
+For $s,t>0$, set $f_{t,s}(\lambda)=e^{-s\lambda}-(1+t\lambda)^{-1}$. On $\{\Re\lambda\ge0\}$ one has $\abs{f_{t,s}(\lambda)}\le(s+t)\abs{\lambda}$, and along the rays $\lambda=e^{x\pm i\psi}$ ($x\in\R$) one obtains the two-sided decay estimate
+\[
+\abs{f_{t,s}(e^{x\pm i\psi})}\le\Bigl(s+t+(s\cos\psi)^{-1/2}+t^{-1}\Bigr)e^{-\abs{x}/2}.
+\]
+Notice in particular that at $\lambda=0$ the zero of $f_{t,s}(\lambda)$ cancels the $O(\abs{\lambda}^{-1})$ blow-up of $R(\lambda)$ without requiring $0\notin\sigma(A)$.
+
+\formal{\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.fz}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.norm_fz_le}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.exists_norm_twoPoint_le}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.continuousOn_ray_fz}.}
+
+\begin{proposition}\label{prop:laplace-two-point}
+Let $0\le\theta<\psi<\pi/2$, $t>0$, and real $z>0$. Then $s\mapsto\Iint(f_{t,s})$ is continuous and uniformly bounded on $(0,\infty)$, and its Laplace transform satisfies
+\[
+\int_0^\infty e^{-zs}\,\Iint(f_{t,s})\,ds=(z+A)^{-1}-z^{-1}J(t).
+\]
+\end{proposition}
+
+\formal{\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.integral_laplace_fz}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.laplace_ray}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.laplace_twoPoint}.}
+
+\begin{proof}
+To see continuity in $s\in(0,\infty)$, note that on every compact subinterval $[s_1,s_2]\subset(0,\infty)$ the factor $s+t+(s\cos\psi)^{-1/2}+t^{-1}$ is uniformly bounded, so $\norm{e^{x\pm i\psi}f_{t,s}(e^{x\pm i\psi})R(e^{x\pm i\psi})}\le C_{[s_1,s_2]}M_{\mathrm{sec}}e^{-\abs{x}/2}$ provides an $s$-independent $L^1(\R)$ majorant for dominated convergence. Uniform boundedness on the whole half-line $(0,\infty)$ requires a scale-free decomposition (as in \lean{exists_norm_twoPoint_le}): split
+\[
+f_{t,s}(\lambda)=\bigl(e^{-s\lambda}-(1+s\lambda)^{-1}\bigr)+\bigl((1+s\lambda)^{-1}-(1+t\lambda)^{-1}\bigr).
+\]
+By Proposition~\ref{prop:kdiff}, the contour integral of the second bracket equals $J(s)-J(t)$, whose norm is at most $2M_{\mathrm{sec}}$ for all $s>0$. In the first bracket, $e^{-s\lambda}-(1+s\lambda)^{-1}=H_X(s\lambda)$ for the monomial $X(\zeta)=\zeta$; substituting $r\mapsto r/s$ in the ray integrals eliminates $s$ completely (see Proposition~\ref{prop:ray-bound} below with $a=b=1$), bounding the first contour integral by $\pi^{-1}M_{\mathrm{sec}}(5+1/\cos\psi)$ uniformly for all $s>0$.
+
+Finally, for fixed $z>0$, the product bound $e^{-zs}(s+t+(s\cos\psi)^{-1/2}+t^{-1})M_{\mathrm{sec}}e^{-\abs{x}/2}$ is integrable on $(0,\infty)\times\R$ (since $s^{-1/2}$ is integrable at $0$), justifying Fubini's theorem along each ray. Using $\int_0^\infty e^{-zs}f_{t,s}(\lambda)\,ds=(z+\lambda)^{-1}-z^{-1}(1+t\lambda)^{-1}$ for $\Re\lambda\ge0$ and applying Proposition~\ref{prop:kdiff} with $a=z^{-1}$ and $b=t$ gives
+\[
+\int_0^\infty e^{-zs}\Iint(f_{t,s})\,ds=z^{-1}\,\Iint\Bigl(\frac{1}{1+z^{-1}\lambda}-\frac{1}{1+t\lambda}\Bigr)=z^{-1}\bigl(J(z^{-1})-J(t)\bigr)=(z+A)^{-1}-z^{-1}J(t).\qedhere
+\]
+\end{proof}
+
+\subsection{Automatic boundedness and the two-point Cauchy representation}
+
+\begin{proposition}[Sectoriality of angle $<\pi/2$ implies uniform boundedness]\label{prop:bounded-of-sectorial}
+Let $T(t)=e^{-tA}$ be a $C_0$-semigroup on a complex Banach space whose negative generator $A$ is sectorial of angle $\theta\in[0,\pi/2)$. Then $\sup_{t\ge0}\norm{T(t)}<\infty$.
+\end{proposition}
+
+\formal{\lean{BeurlingKatoRevisited.LocalNecessityAndGluing.bounded_of_sectorial}.}
+
+\begin{proof}
+By Proposition~\ref{prop:c0-basic}(a), there exist $M_0\ge0$ and $w\ge0$ such that $\norm{T(s)}\le M_0e^{ws}$ for all $s\ge0$. Rescaling by $-w$ shows via Proposition~\ref{prop:laplace-resolvent} that for every real $z>w$ the Laplace integral $\int_0^\infty e^{-zs}T(s)x\,ds$ equals $(z+A)^{-1}x$ (by uniqueness of bounded inverses, Lemma~\ref{lem:neumann}). Choose $\psi\in(\theta,\pi/2)$ and fix $t=1$. For each $x\in X$, the function $s\mapsto T(s)x-(J(1)x+\Iint(f_{1,s})x)$ is continuous on $(0,\infty)$, satisfies an $O(e^{ws})$ growth bound (since $s\mapsto\Iint(f_{1,s})$ is uniformly bounded on $(0,\infty)$ by Proposition~\ref{prop:laplace-two-point}), and has vanishing Laplace transform for all real $z>w$ by Proposition~\ref{prop:laplace-two-point}. Exponential Laplace uniqueness (Theorem~\ref{thm:laplace-uniqueness}) yields $T(s)=J(1)+\Iint(f_{1,s})$ for all $s>0$, which is uniformly bounded in operator norm on $(0,\infty)$ (and $T(0)=I$).
+\end{proof}
+
+\begin{theorem}[Two-point Dunford--Cauchy representation]\label{thm:two-point}
+Let $T(t)=e^{-tA}$ be a $C_0$-semigroup on a complex Banach space whose negative generator $A$ is sectorial of angle $\theta\in[0,\pi/2)$ with constant $M_{\mathrm{sec}}$, and let $\theta<\psi<\pi/2$. Then $T$ is uniformly bounded on $[0,\infty)$, and for all $s,t>0$,
+\[
+T(s)-J(t)=\Iint(f_{t,s})=\frac{1}{2\pi i}\int_{\partial\Sigma_\psi}\bigl(e^{-s\lambda}-(1+t\lambda)^{-1}\bigr)(\lambda-A)^{-1}\,d\lambda.
+\]
+In particular, $T(mt)-J(t)=\Iint(e^{-mt\lambda}-(1+t\lambda)^{-1})$ for all $t>0$ and integers $m\ge1$, with $\norm{J(t)}\le M_{\mathrm{sec}}$ and $\norm{R(\lambda)}\le M_{\mathrm{sec}}/\abs{\lambda}$ along $\arg\lambda=\pm\psi$.
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.LocalNecessityAndGluing.two_point_no_bound}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.operator_sub_Jop_eq}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.sectorial_rayResolventBound}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.sectorial_twoPoint_cauchy_rep}.}
+
+\begin{proof}
+By Proposition~\ref{prop:bounded-of-sectorial}, $\sup_{s\ge0}\norm{T(s)}<\infty$. For fixed $t>0$ and $x\in X$, both $s\mapsto(T(s)-J(t))x$ and $s\mapsto\Iint(f_{t,s})x$ are continuous and bounded on $(0,\infty)$ and share the Laplace transform $(z+A)^{-1}x-z^{-1}J(t)x$ for all real $z>0$ by Propositions~\ref{prop:laplace-resolvent} and~\ref{prop:laplace-two-point}. Theorem~\ref{thm:laplace-uniqueness} gives their equality on $(0,\infty)$.
+\end{proof}
+
+\begin{remark}
+Because $(1+t\lambda)^{-1}$ matches $e^{-s\lambda}$ to value $1$ at $\lambda=0$, Theorem~\ref{thm:two-point} integrates directly through the origin along the two straight rays $\arg\lambda=\pm\psi$: neither invertibility of $A$ nor an indented circular arc around $0$ is needed.
+\end{remark}
+
+%======================================================================
+\section{Necessity without a regularizing factor}\label{sec:necessity}
+%======================================================================
+
+\subsection{Geometry of \texorpdfstring{$K_\psi$}{K psi} and strict separation}
+Fix $0<\psi<\pi/2$. Let $\overline\Sigma_\psi=\{s\in\C:\abs{\Im s}\le\tan\psi\,\Re s\}=\{s\in\C:\abs{\arg s}\le\psi\}$ (with $\arg0=0$) and define its exponential teardrop image
+\[
+K_\psi=\{e^{-s}:s\in\overline\Sigma_\psi\}\cup\{0\}.
+\]
+For a polynomial $w$, put $\alpha_\psi(w)=\max_{u\in K_\psi}\abs{w(u)}$ and $L_\psi(w)=\alpha_\psi(w')$.
+
+\formal{\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.closedSector}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.mem_closedSector_iff_abs_arg_le}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.sectorExpImage}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.discNorm}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.sectorSup}.}
+
+\begin{lemma}\label{lem:Kpsi}
+The set $K_\psi$ is a compact subset of $\overline\Dc$ that is star-shaped with respect to $0$ and satisfies $K_\psi\setminus\{1\}\subseteq\Dc$.
+\end{lemma}
+
+\formal{\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.isCompact_sectorExpImage}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.sectorExpImage_eq_image}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.norm_lt_one_of_mem_sectorExpImage}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.segment_zero_subset_sectorExpImage}.}
+
+\begin{proof}
+Under $(\rho,\tau)\mapsto\rho^{1+i\tau}$ (with $0^{1+i\tau}=0$), $K_\psi$ is the continuous image of the compact rectangle $[0,1]\times[-\tan\psi,\tan\psi]$. For $s\in\overline\Sigma_\psi$, $\abs{e^{-s}}=e^{-\Re s}\le1$, with equality only when $\Re s=0$, which forces $s=0$ and $e^{-s}=1$. Star-shapedness follows from $re^{-s}=e^{-(s-\log r)}$ and $s-\log r\in\overline\Sigma_\psi$ for $r\in(0,1]$.
+\end{proof}
+
+\begin{proposition}[Strict maximum-modulus separation]\label{prop:separation}
+For every polynomial $w$ satisfying $\abs{w(1)}<\winf$, one has $\alpha_\psi(w)<\winf$.
+\end{proposition}
+
+\formal{\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.sectorSup_lt_discNorm}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.norm_eval_lt_discNorm}.}
+
+\begin{proof}
+The gap $\abs{w(1)}<\winf$ rules out constant polynomials, so the strict maximum modulus principle gives $\abs{w(u)}<\winf$ for every $u\in\Dc$. Since $K_\psi\subseteq\Dc\cup\{1\}$ is compact and $\abs{w(1)}<\winf$ as well, $\max_{K_\psi}\abs{w}<\winf$.
+\end{proof}
+
+\subsection{Scale-free ray bounds for the two-point regularizer}
+For a polynomial $Q$, define its two-point regularizer by
+\[
+H_Q(s)=Q(e^{-s})-Q(0)-\frac{Q(1)-Q(0)}{1+s}.
+\]
+Notice that $H_Q$ is linear in $Q$, vanishes for constant $Q$, and equals $e^{-ms}-(1+s)^{-1}$ on each monomial $Q(z)=z^m$ ($m\ge1$).
+
+\formal{\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.twoPointRegularizer}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.twoPointRegularizer_X_pow}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.sum_coeff_mul_twoPointRegularizer_X_pow}.}
+
+\begin{proposition}[Scale-free ray estimate]\label{prop:ray-bound}
+Let $0<\psi<\pi/2$, $\abs{\varphi}\le\psi$, $a\ge\max_{K_\psi}\abs{Q}$, and $b\ge\max_{K_\psi}\abs{Q'}$. For all $x>0$,
+\[
+\abs{H_Q(xe^{i\varphi})}\le x(b+2a)\qquad\text{and}\qquad\abs{H_Q(xe^{i\varphi})}\le be^{-x\cos\psi}+\frac{2a}{x},
+\]
+and therefore, for every $t>0$,
+\[
+\int_0^\infty\abs{H_Q(txe^{i\varphi})}\,\frac{dx}{x}=\int_0^\infty\abs{H_Q(xe^{i\varphi})}\,\frac{dx}{x}\le b\Bigl(1+\frac{1}{\cos\psi}\Bigr)+4a.
+\]
+\end{proposition}
+
+\formal{\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.norm_twoPointRegularizer_le_small}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.norm_twoPointRegularizer_le_large}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.integral_rayDensity_le}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.integrableOn_rescaled_rayDensity}.}
+
+\begin{proof}
+Put $s=xe^{i\varphi}\in\overline\Sigma_\psi$. Rewriting $H_Q(s)=\bigl(Q(e^{-s})-Q(1)\bigr)+\bigl(Q(1)-Q(0)\bigr)\frac{s}{1+s}$, we observe that $e^{-\tau s}\in K_\psi$ for all $\tau\in[0,1]$, so $\abs{Q(e^{-s})-Q(1)}=\abs{\int_0^1se^{-\tau s}Q'(e^{-\tau s})\,d\tau}\le bx$, while $\abs{1+s}\ge1$ since $\Re s\ge0$; this gives the small-$x$ bound $x(b+2a)$. On the other hand, star-shapedness of $K_\psi$ places the segment $[0,e^{-s}]$ inside $K_\psi$, whence $\abs{Q(e^{-s})-Q(0)}\le b\abs{e^{-s}}\le be^{-x\cos\psi}$, while $\abs{1+s}\ge\abs{s}=x$; this yields the large-$x$ bound. Integrating the first estimate over $(0,1)$ and the second over $(1,\infty)$ gives $(b+2a)+b\int_1^\infty e^{-x\cos\psi}\,dx+2a\le b(1+1/\cos\psi)+4a$, and scale invariance in $t>0$ follows by substituting $u=tx$.
+\end{proof}
+
+\begin{remark}
+A slightly coarser version replacing $1+1/\cos\psi$ by $1+1/\cos^2\psi$ is also available (\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.norm_polyOfFamily_pow_le'}). The explicit factor $1+1/\cos\psi$ is convenient and closed-form, though not sharp as $\psi\uparrow\pi/2$: keeping the factor $1/x$ in $\int_1^\infty e^{-x\cos\psi}\,dx/x=E_1(\cos\psi)$ or splitting at $x=1/\cos\psi$ shows that the true growth in $\psi$ is logarithmic in $1/\cos\psi$.
+\end{remark}
+
+\subsection{Abstract and global operator estimates}
+Given a polynomial $P(z)=\sum_{m=0}^dp_mz^m$ and a family $T:\R\to\cL(E)$, set $P(T)(t)=p_0I+\sum_{m=1}^dp_mT(mt)$.
+
+\formal{\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.polyOfFamily}.}
+
+\begin{theorem}\label{thm:abstract-necessity}
+Let $E$ be a complex Banach space, $0<\psi<\pi/2$, $t>0$, $J\in\cL(E)$ with $\norm{J}\le M_0$, and let $R:\C\to\cL(E)$ be continuous along the rays $\arg\lambda=\pm\psi$ with $\norm{R(\lambda)}\le M/\abs{\lambda}$ there. Assume that
+\begin{equation}\label{eq:hrep}
+T(mt)-J=\Iint\bigl(e^{-mt\lambda}-(1+t\lambda)^{-1};R\bigr)\qquad\text{for all integers }m\ge1.
+\end{equation}
+Then $P(T)(t)=P(0)I+(P(1)-P(0))J+\Iint(H_P(t\lambda);R)$ for every polynomial $P$, and for every polynomial $w$ and $N\in\N$, with $\alpha=\alpha_\psi(w)$ and $L=L_\psi(w)$,
+\[
+\norm{(w^N)(T)(t)}\le(1+2M_0)\alpha^N+\frac{M}{\pi}\Bigl(NL\alpha^{N-1}\Bigl(1+\frac{1}{\cos\psi}\Bigr)+4\alpha^N\Bigr).
+\]
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.polyOfFamily_eq}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.norm_polyOfFamily_pow_le}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.norm_polyOfFamily_le_of_bounds}.}
+
+\begin{proof}
+Summing \eqref{eq:hrep} against the coefficients $p_m$ ($m\ge1$) and adding $p_0I$ gives the contour formula for $P(T)(t)$ since $\sum_{m\ge1}p_m=P(1)-P(0)$. Applying Proposition~\ref{prop:ray-bound} to $Q=w^N$ with $a=\alpha^N$ and $b=NL\alpha^{N-1}$ bounds each of the two ray integrals by $(2\pi)^{-1}M(b(1+1/\cos\psi)+4a)$, while $\norm{Q(0)I+(Q(1)-Q(0))J}\le(1+2M_0)\alpha^N$.
+\end{proof}
+
+\begin{corollary}[Abstract geometric bound]\label{cor:geometric}
+Let $E$ be a complex Banach space, $0<\psi<\pi/2$, and let $R:\C\to\cL(E)$ be continuous on the rays $\arg\lambda=\pm\psi$ with $\norm{R(\lambda)}\le M/\abs{\lambda}$ there. Suppose that for every $t>0$ there is $J(t)\in\cL(E)$ with $\norm{J(t)}\le M_0$ such that \eqref{eq:hrep} holds with $J=J(t)$ for all $m\ge1$. Then for every polynomial $w$ with $\abs{w(1)}<\winf$ there exist $C>0$ and $0<\eta<\winf$ such that $\norm{(w^N)(T)(t)}\le C\eta^N$ for all $N\in\N$ and $t>0$, and hence there exist $N_0\in\N$ and $\rho<\winf$ with $\sup_{t>0}\norm{(w^N)(T)(t)}\le\rho^N$ for all $N\ge N_0$.
+\end{corollary}
+
+\formal{\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.exists_geometric_bound}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.eventually_sup_root_lt_discNorm}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.nat_mul_pow_pred_le}.}
+
+\begin{proof}
+Proposition~\ref{prop:separation} gives $\alpha=\alpha_\psi(w)<\winf$. Pick $\eta\in(\alpha,\winf)$ with $\eta>0$ and absorb the polynomial factor $N\alpha^{N-1}$ via $N\alpha^{N-1}\le\eta^N/(\eta-\alpha)$; then choose $\rho\in(\eta,\winf)$ and $N_0$ so that $C(\eta/\rho)^{N_0}\le1$.
+\end{proof}
+
+\begin{theorem}[Global necessity for sectorial semigroups]\label{thm:global-necessity}
+Let $T(t)=e^{-tA}$ be a $C_0$-semigroup on a complex Banach space whose negative generator $A$ is sectorial of angle $\theta\in[0,\pi/2)$ \textup{(}$0\in\sigma(A)$ allowed\textup{)}. Then $\sup_{t\ge0}\norm{T(t)}<\infty$, \eqref{eq:intro-bound} holds for every $\psi\in(\theta,\pi/2)$, and for every polynomial $w$ with $\abs{w(1)}<\winf$ there exist $C>0$ and $0<\eta<\winf$ such that
+\[
+\norm{w(T(t))^N}\le C\eta^N\qquad\text{for all }N\in\N\text{ and all }t>0,
+\]
+as well as $N_0\in\N$ and $\rho<\winf$ such that $\sup_{t>0}\norm{w(T(t))^N}\le\rho^N$ for all $N\ge N_0$.
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.LocalNecessityAndGluing.bounded_of_sectorial}, \lean{BeurlingKatoRevisited.LocalNecessityAndGluing.norm_aeval_pow_le_of_sectorial}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.global_necessity}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.eventually_sup_root_lt_discNorm_of_sectorial}, \lean{BeurlingKatoRevisited.DunfordTwoPointBridge.polyOfFamily_semigroup}.}
+
+\begin{proof}
+Proposition~\ref{prop:bounded-of-sectorial} gives boundedness of $T$, and Theorem~\ref{thm:two-point} verifies \eqref{eq:hrep} with $J(t)=(1+tA)^{-1}$, $R(\lambda)=(\lambda-A)^{-1}$, and $M=M_0=M_{\mathrm{sec}}$. Because $T(mt)=T(t)^m$, $(w^N)(T)(t)=w(T(t))^N$, so Theorem~\ref{thm:abstract-necessity} and Corollary~\ref{cor:geometric} conclude the proof.
+\end{proof}
+
+\subsection{One-point Kato necessity}
+For $\zeta\in\Tc$, consider the averaging test polynomial $w_\zeta(z)=\frac{1}{2}(1+\bar\zeta z)$. One has $w_\zeta(\zeta)=1$, $\abs{w_\zeta}\le1$ on $\overline\Dc$ (so $\norm{w_\zeta}_\infty=1$), and $\abs{w_\zeta(1)}=\abs{1+\bar\zeta}/2=\abs{\cos(\varphi/2)}<1$ whenever $\zeta=e^{i\varphi}\ne1$.
+
+\formal{\lean{BeurlingKatoRevisited.MainEquivalences.circlePoly}, \lean{BeurlingKatoRevisited.MainEquivalences.eval_circlePoly_self}, \lean{BeurlingKatoRevisited.MainEquivalences.discNorm_circlePoly}, \lean{BeurlingKatoRevisited.MainEquivalences.norm_eval_one_circlePoly_lt}.}
+
+\begin{theorem}[One-point Kato necessity]\label{thm:onepoint-necessity}
+Let $T$ be a $C_0$-semigroup with $\norm{T(t)}\le M$ whose negative generator is sectorial of angle $\theta\in[0,\pi/2)$. Then for every $\zeta\in\Tc\setminus\{1\}$ there exists $K\in\R$ such that $\zeta-T(t)$ is invertible with $\norm{(\zeta-T(t))^{-1}}\le K$ for all $t>0$.
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.MainEquivalences.sectorial_implies_global_onePoint_kato}, \lean{BeurlingKatoRevisited.MainEquivalences.sectorial_implies_polynomial_bound}.}
+
+\begin{proof}
+Apply Theorem~\ref{thm:global-necessity} to $w_\zeta$: choosing $N$ large enough that $\norm{w_\zeta(T(t))^N}\le\rho_N:=C\eta^N<1=\abs{w_\zeta(\zeta)}^N$ for all $t>0$, Lemma~\ref{lem:transfer} applied to $P=w_\zeta^N$ (whose coefficients $p_k=\binom{N}{k}2^{-N}\bar\zeta^k$ satisfy $\sum_kk\abs{p_k}=N/2$) yields invertibility and the explicit bound $\norm{(\zeta-T(t))^{-1}}\le MN/(2(1-\rho_N))$.
+\end{proof}
+
+\subsection{Local small-time necessity}
+
+\begin{theorem}[Abstract small-time necessity]\label{thm:local-necessity-abstract}
+Let $E$ be a complex Banach space, $0<\psi<\pi/2$, and let $R:\C\to\cL(E)$ be continuous on the rays $\arg\lambda=\pm\psi$ with $\norm{R(\lambda)}\le M/\abs{\lambda}$ there. Let $S:\R\to\cL(E)$ be bounded as $t\downarrow0$, $\omega\in\R$, and $T(t)=e^{-\omega t}S(t)$ for $t>0$. Assume $T(mt)=T(t)^m$ and \eqref{eq:hrep} with $J=J(t)$, $\norm{J(t)}\le M_0$, for all $t>0$ and $m\ge1$. Then for every polynomial $w$ with $\abs{w(1)}<\winf$ there exist $C>0$ and $0<\eta<\winf$ such that for every $N\in\N$ and $\eps>0$, $\norm{w(S(t))^N}\le C\eta^N+\eps$ for all sufficiently small $t>0$.
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.eventually_norm_aeval_pow_le}, \lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.tendsto_norm_aeval_pow_sub_aeval_pow}.}
+
+\begin{proof}
+Corollary~\ref{cor:geometric} gives $\norm{w(T(t))^N}=\norm{(w^N)(T)(t)}\le C\eta^N$ for all $t>0$, while $\norm{w(S(t))^N-w(e^{-\omega t}S(t))^N}\to0$ as $t\downarrow0$ because $e^{-\omega t}\to1$ and $S(t)$ is locally bounded near $0$.
+\end{proof}
+
+\begin{corollary}[Local necessity without growth assumptions]\label{cor:local-necessity}
+Let $S(t)=e^{-tA}$ be a $C_0$-semigroup on a complex Banach space, let $\omega\in\R$, and assume that $A+\omega$ is sectorial of angle $\theta\in[0,\pi/2)$ \textup{(}that is, $(z+\omega)+A$ has a bounded inverse $R$ with $\abs{z}\norm{R}\le M_{\mathrm{sec}}$ for all $z\ne0$ with $\abs{\arg z}\le\pi-\theta$\textup{)}. Then $e^{-\omega t}S(t)$ is uniformly bounded on $[0,\infty)$, and for every polynomial $w$ with $\abs{w(1)}<\winf$ there exist $C>0$ and $0<\eta<\winf$ such that for every $N\in\N$ and $\eps>0$, $\norm{w(S(t))^N}\le C\eta^N+\eps$ for all sufficiently small $t>0$ \textup{(}so $\limsup_{t\downarrow0}\norm{w(S(t))^N}\le C\eta^N$\textup{)}.
+\end{corollary}
+
+\formal{\lean{BeurlingKatoRevisited.LocalNecessityAndGluing.local_necessity_no_growth}, \lean{BeurlingKatoRevisited.LocalNecessityAndGluing.bounded_of_sectorial}, \lean{BeurlingKatoRevisited.LocalNecessityAndGluing.local_necessity}, \lean{BeurlingKatoRevisited.LocalNecessityAndGluing.local_necessity_of_norm_le_exp}, \lean{BeurlingKatoRevisited.LocalNecessityAndGluing.isSectorial_rescale_of_shifted}.}
+
+\begin{proof}
+By Proposition~\ref{prop:c0-basic}(e), the rescaled semigroup $T(t)=e^{-\omega t}S(t)$ has sectorial negative generator $A+\omega$ of angle $\theta<\pi/2$, so Proposition~\ref{prop:bounded-of-sectorial} implies that $T$ is uniformly bounded on $[0,\infty)$. Theorem~\ref{thm:two-point} then supplies \eqref{eq:hrep} for $T$, and Theorem~\ref{thm:local-necessity-abstract} yields the small-time bound.
+\end{proof}
+
+\begin{remark}
+Choosing $N$ so that $C\eta^N+\eps<\winf^N$ immediately recovers the local defect condition of Theorem~\ref{thm:local-defect} on some interval $(0,\delta)$, and taking $w=w_\zeta$ together with Lemma~\ref{lem:transfer} gives a local one-point resolvent bound at every $\zeta\in\Tc\setminus\{1\}$.
+\end{remark}
+
+%======================================================================
+\section{Fekete's lemma and the global equivalence theorem}\label{sec:equivalence}
+%======================================================================
+
+\begin{lemma}[Fekete's lemma in {$[0,\infty]$} \cite{Fekete1923}]\label{lem:fekete}
+Let $a:\N\to[0,\infty]$ satisfy $a(N+N')\le a(N)a(N')$ for all $N,N'\in\N$ and $a(1)<\infty$. Then $\lim_{N\to\infty}a(N)^{1/N}=\inf_{N\ge1}a(N)^{1/N}$ \textup{(}zero entries are permitted\textup{)}. The finiteness hypothesis $a(1)<\infty$ cannot be omitted: the sequence $a(N)=1$ for even $N$ and $a(N)=\infty$ for odd $N$ is submultiplicative, while $a(2k)^{1/(2k)}=1$ and $a(2k+1)^{1/(2k+1)}=\infty$.
+\end{lemma}
+
+\formal{\lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.tendsto_rpow_iInf_of_submultiplicative}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.ne_top_of_submultiplicative}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.submultiplicative_alternatingTopSeq}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.alternatingTopSeq_two_mul}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.alternatingTopSeq_two_mul_add_one}.}
+
+\begin{proof}
+From $a(N)\le a(1)^N<\infty$ for all $N\ge1$, the sequence takes finite nonnegative values for $N\ge1$, where the standard Euclidean-division proof applies; the alternating sequence satisfies $a(m+n)\le a(m)a(n)$ because an odd sum $m+n$ forces one of $m,n$ to be odd (with convention $1\cdot\infty=\infty$).
+\end{proof}
+
+For any family $(B(t))_{t\in I}$ in a normed ring, $\mathrm{ps}_B(N)=\sup_{t\in I}\norm{B(t)^N}\in[0,\infty]$ is submultiplicative, and we define $\ggl(B)=\limsup_{N\to\infty}\mathrm{ps}_B(N)^{1/N}$.
+
+\formal{\lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.powerSup}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.submultiplicative_powerSup}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.gammaGlob}.}
+
+\begin{proposition}\label{prop:gamma}
+If $\mathrm{ps}_B(1)<\infty$, then $\mathrm{ps}_B(N)^{1/N}\to\ggl(B)=\inf_{N\ge1}\mathrm{ps}_B(N)^{1/N}$ as $N\to\infty$, and for every $c\in[0,\infty]$ one has $\ggl(B)<c$ if and only if $\mathrm{ps}_B(N)<c^N$ for some $N\ge1$.
+\end{proposition}
+
+\formal{\lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.tendsto_gammaGlob}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.gammaGlob_eq_iInf}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.gammaGlob_lt_iff}.}
+
+When $T$ is bounded by $M$ on $[0,\infty)$ and $w(z)=\sum_kw_kz^k$ is a polynomial, we set $B(t)=w(T(t))$ ($t>0$) and write $\ggl(w)=\ggl(B)$; note that $\mathrm{ps}_B(1)\le\max(1,M)\sum_k\abs{w_k}<\infty$.
+
+\formal{\lean{BeurlingKatoRevisited.MainEquivalences.norm_aeval_operator_le}, \lean{BeurlingKatoRevisited.MainEquivalences.powerSup_aeval_one_ne_top}, \lean{BeurlingKatoRevisited.MainEquivalences.gammaGlob_lt_of_bound}, \lean{BeurlingKatoRevisited.MainEquivalences.exists_bound_of_gammaGlob_lt}.}
+
+\begin{theorem}[Global equivalence]\label{thm:global-equivalence}
+Let $X\ne\{0\}$ be a complex Banach space and $T(t)=e^{-tA}$ a $C_0$-semigroup satisfying $\norm{T(t)}\le M$ for all $t\ge0$. Then conditions \textup{(1)--(7)} of Theorem~\ref{thm:A} are pairwise equivalent \textup{(}with the suprema in \textup{(2)} and \textup{(3)} expressed formally by the existence of a real bound $\rho<\winf^N$ such that $\norm{w(T(t))^N}\le\rho$ for all $t>0$\textup{)}.
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.MainEquivalences.global_equivalence}, \lean{BeurlingKatoRevisited.MainEquivalences.exists_isSectorial_of_onePoint}.}
+
+\begin{proof}
+The cycle $(1)\Rightarrow(5)\Rightarrow(4)\Rightarrow(1)$ follows from Theorem~\ref{thm:onepoint-necessity}, specialization to $\zeta=-1\in\Tc\setminus\{1\}$, and Theorem~\ref{thm:one-point}. Next, $(1)\Rightarrow(2)$ is Theorem~\ref{thm:global-necessity}, $(2)\Rightarrow(3)$ follows on testing $w_{-1}(z)=(1-z)/2$, and $(3)\Rightarrow(1)$ is Theorem~\ref{thm:global-defect}. Finally, Proposition~\ref{prop:gamma} gives $(2)\Rightarrow(7)\Rightarrow(6)\Rightarrow(3)$ (compare the discrete Ritt counterpart in \cite[Corollary~7.19]{BorichevGomilkoTomilov2026}).
+\end{proof}
+
+\begin{remark}
+By Lemma~\ref{lem:detection}, every polynomial $w$ satisfies $\ggl(w)\ge\abs{w(1)}$, so $\abs{w(1)}<\winf$ in conditions (2), (6), and (7) is necessary as well as sufficient for non-degeneracy.
+\end{remark}
+
+%======================================================================
+\section{Holomorphic extension and sector gluing}\label{sec:holext}
+%======================================================================
+
+Let $A$ be sectorial of angle $\theta\in[0,\pi/2)$ with constant $M_{\mathrm{sec}}$. For each auxiliary aperture $\psi\in(\theta,\pi/2)$, put $\Sigma^{\mathrm{hol}}_\psi=\{z\in\C\setminus\{0\}:\abs{\arg z}<\pi/2-\psi\}$ and define
+\[
+S_\psi(z)=J(1)+\Iint\bigl(e^{-z\lambda}-(1+\lambda)^{-1}\bigr)\qquad(z\in\Sigma^{\mathrm{hol}}_\psi).
+\]
+
+\formal{\lean{BeurlingKatoRevisited.HolomorphicExtension.holSector}, \lean{BeurlingKatoRevisited.HolomorphicExtension.holExt}.}
+
+\begin{lemma}\label{lem:hol-kernel}
+Let $c>0$ and $x\in\R$. If $u,v\in\C$ satisfy $\abs{u}=\abs{v}=e^x$, $\Re u\ge ce^x$, and $\Re v\ge0$, then $\abs{e^{-u}-(1+v)^{-1}}\le(2+c^{-1/2})e^{-\abs{x}/2}$. In particular, when $\abs{\arg z}\le\beta$ with $\beta+\psi<\pi/2$, along the rays $\lambda=e^{x\pm i\psi}$ one has $\Re(z\lambda)\ge\cos(\beta+\psi)\abs{z}\abs{\lambda}$.
+\end{lemma}
+
+\formal{\lean{BeurlingKatoRevisited.HolomorphicExtension.norm_exp_neg_sub_inv_le}, \lean{BeurlingKatoRevisited.HolomorphicExtension.re_mul_line_ge}, \lean{BeurlingKatoRevisited.HolomorphicExtension.norm_scaledKernel_le}.}
+
+\begin{proof}
+For $x\le0$, $\abs{e^{-u}-1}\le\abs{u}=e^x$ (since $\Re u\ge0$) and $\abs{1-(1+v)^{-1}}=\abs{v}/\abs{1+v}\le e^x$, giving $2e^x\le2e^{-\abs{x}/2}$. For $x\ge0$, $\abs{e^{-u}}\le e^{-ce^x}\le(ce^x)^{-1/2}$ and $\abs{(1+v)^{-1}}\le e^{-x}\le e^{-x/2}$. The lower bound on $\Re(z\lambda)$ holds because $\abs{\arg(z\lambda)}\le\beta+\psi<\pi/2$.
+\end{proof}
+
+\begin{theorem}[Subsector holomorphic extension]\label{thm:holext}
+Let $T(t)=e^{-tA}$ be a bounded $C_0$-semigroup on a complex Banach space whose negative generator $A$ is sectorial of angle $\theta\in[0,\pi/2)$ with constant $M_{\mathrm{sec}}$, and let $\theta<\psi<\pi/2$.
+\begin{enumerate}[label=\textup{(\alph*)}]
+\item For every $z\in\Sigma^{\mathrm{hol}}_\psi$, the ray integrals defining $S_\psi(z)$ converge absolutely and $S_\psi(z)=J(\abs{z})+\Iint(e^{-z\lambda}-(1+\abs{z}\lambda)^{-1})$.
+\item $S_\psi(t)=T(t)$ for every real $t>0$.
+\item $S_\psi$ is holomorphic on $\Sigma^{\mathrm{hol}}_\psi$, with complex derivative obtained by differentiating under the integral sign.
+\item For every $\beta<\pi/2-\psi$, the family $\{S_\psi(z):z\ne0,\ \abs{\arg z}\le\beta\}$ is uniformly bounded in $\cL(X)$; explicitly, for $\beta\ge0$ its norm is at most $M_{\mathrm{sec}}\bigl(1+\frac{4}{\pi}(2+\cos(\beta+\psi)^{-1/2})\bigr)$.
+\item $S_\psi(z_1+z_2)=S_\psi(z_1)S_\psi(z_2)$ for all $z_1,z_2\in\Sigma^{\mathrm{hol}}_\psi$.
+\end{enumerate}
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.HolomorphicExtension.integrable_lineFun_holKernel}, \lean{BeurlingKatoRevisited.HolomorphicExtension.holExt_eq}, \lean{BeurlingKatoRevisited.HolomorphicExtension.holExt_ofReal}, \lean{BeurlingKatoRevisited.HolomorphicExtension.differentiableOn_holExt}, \lean{BeurlingKatoRevisited.HolomorphicExtension.integrable_lineFun_scaledKernel}, \lean{BeurlingKatoRevisited.HolomorphicExtension.exists_norm_holExt_le}, \lean{BeurlingKatoRevisited.HolomorphicExtension.holExt_add}, \lean{BeurlingKatoRevisited.HolomorphicExtension.sectorial_generates_holomorphic_semigroup}.}
+
+\begin{proof}
+(a) Split $e^{-z\lambda}-(1+\lambda)^{-1}=\bigl(e^{-z\lambda}-(1+\abs{z}\lambda)^{-1}\bigr)+\bigl((1+\abs{z}\lambda)^{-1}-(1+\lambda)^{-1}\bigr)$; Proposition~\ref{prop:kdiff} evaluates the second term to $J(\abs{z})-J(1)$, and Lemma~\ref{lem:hol-kernel} with $u=z\lambda$, $v=\abs{z}\lambda$, and $c=\cos(\beta+\psi)$ gives an integrable majorant $(2+c^{-1/2})e^{-\abs{x+\log\abs{z}}/2}M_{\mathrm{sec}}$.
+(b) At real $z=t>0$, (a) and Theorem~\ref{thm:two-point} (with $s=t$) yield $S_\psi(t)=J(t)+(T(t)-J(t))=T(t)$.
+(c) Locally around any $z_0\in\Sigma^{\mathrm{hol}}_\psi$ one has $\abs{z}\ge r>0$ and $\abs{\arg z}\le\beta<\pi/2-\psi$, where the $z$-derivative $-\lambda e^{-z\lambda}R(\lambda)$ is dominated in logarithmic coordinates by $M_{\mathrm{sec}}e^x\exp(-cre^x)\in L^1(\R)$.
+(d) Combine $\norm{J(\abs{z})}\le M_{\mathrm{sec}}$ with the translation-invariant integral $\int_\R e^{-\abs{x+\log\abs{z}}/2}\,dx=4$ on each ray.
+(e) Both $z\mapsto S_\psi(z+t)$ and $z\mapsto S_\psi(z)S_\psi(t)$ are holomorphic on the convex open sector $\Sigma^{\mathrm{hol}}_\psi$ and agree on $(0,\infty)$ for fixed $t>0$; two applications of the identity theorem extend the semigroup law to all $z_1,z_2\in\Sigma^{\mathrm{hol}}_\psi$.
+\end{proof}
+
+\begin{theorem}[Analytic gluing across the full sector]\label{thm:holext-full}
+Under the hypotheses of Theorem~\ref{thm:holext}:
+\begin{enumerate}[label=\textup{(\alph*)}]
+\item for $\theta<\psi_1\le\psi_2<\pi/2$, $S_{\psi_1}=S_{\psi_2}$ on $\Sigma^{\mathrm{hol}}_{\psi_2}$;
+\item defining $\psi(z)=\frac{1}{2}(\theta+\pi/2-\abs{\arg z})$, the glued family $S(z)=S_{\psi(z)}(z)$ is holomorphic on the full open sector $\{z\ne0:\abs{\arg z}<\pi/2-\theta\}$, coincides with $T$ on $(0,\infty)$, is uniformly bounded on every closed subsector $\abs{\arg z}\le\beta<\pi/2-\theta$, and satisfies $S(z_1+z_2)=S(z_1)S(z_2)$;
+\item for every $\beta<\pi/2-\theta$ and every $x\in X$, $S(z)x\to x$ as $z\to0$ within $\{z\ne0:\abs{\arg z}\le\beta\}$.
+\end{enumerate}
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.LocalNecessityAndGluing.holExt_eq_of_sector}, \lean{BeurlingKatoRevisited.LocalNecessityAndGluing.holExtFull}, \lean{BeurlingKatoRevisited.LocalNecessityAndGluing.holExtFull_eq_holExt}, \lean{BeurlingKatoRevisited.LocalNecessityAndGluing.holomorphic_extension_full_sector}, \lean{BeurlingKatoRevisited.LocalNecessityAndGluing.tendsto_holExtFull_apply}.}
+
+\begin{proof}
+(a) Both functions are holomorphic on the connected open sector $\Sigma^{\mathrm{hol}}_{\psi_2}$ and agree with $T$ on $(0,\infty)$, so they coincide by the identity theorem.
+(b) For $\abs{\arg z}<\pi/2-\theta$, $\psi(z)\in(\theta,\pi/2-\abs{\arg z})$, and by (a) $S$ agrees with $S_\psi$ on $\Sigma^{\mathrm{hol}}_\psi$ for every $\psi\in(\theta,\pi/2)$, inheriting holomorphy, subsector boundedness, and the semigroup law from Theorem~\ref{thm:holext}.
+(c) Let $C'=\sup\{\norm{S(z)}:z\ne0,\ \abs{\arg z}\le\beta\}$. Given $\eps>0$, pick $s>0$ small enough that $\norm{T(s)x-x}<\eps/(2(C'+1))$. Using $S(z+s)=S(z)T(s)$, write
+\[
+S(z)x-x=S(z)\bigl(x-T(s)x\bigr)+\bigl(S(z+s)x-T(s)x\bigr)+\bigl(T(s)x-x\bigr).
+\]
+As $z\to0$ within the subsector, the first and third terms have combined norm at most $(C'+1)\norm{T(s)x-x}<\eps/2$, while the middle term tends to $0$ by continuity of $w\mapsto S(w)x$ at $w=s\in(0,\infty)$.
+\end{proof}
+
+%======================================================================
+\section{The weighted Wiener algebra \texorpdfstring{$A^{1,1}(\mathbb{D})$}{A11(D)}}\label{sec:wiener}
+%======================================================================
+
+We denote by $\Wien$ the weighted Wiener algebra of power series $w(u)=\sum_{m=0}^\infty c_mu^m$ on $\overline\Dc$ whose coefficients satisfy $\sum_{m=0}^\infty(m+1)\abs{c_m}<\infty$, with formal derivative $w'(u)=\sum_{m=1}^\infty mc_mu^{m-1}$. Under $N$-fold Cauchy convolution $c^{*N}$, $\Wien$ is closed under products and satisfies $(w^N)'=Nw^{N-1}w'$ on $\overline\Dc$. For an operator family $T:\R\to\cL(E)$ we set $w(T)(t)=c_0I+\sum_{m=1}^\infty c_mT(mt)$.
+
+\formal{\lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.wienerEval}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.wienerDeriv}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.wienerOfFamily}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.cauchyPow}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.summable_cauchyPow}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.wienerEval_cauchyPow}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.wienerDeriv_cauchyPow}.}
+
+\begin{proposition}\label{prop:wiener-rep}
+Under the hypotheses of Theorem~\ref{thm:abstract-necessity}, for every $w\in\Wien$ the series $w(T)(t)$ converges unconditionally and satisfies
+\[
+w(T)(t)=w(0)I+(w(1)-w(0))J+\Iint\bigl(H_w(t\lambda);R\bigr),\qquad H_w(s)=w(e^{-s})-w(0)-\frac{w(1)-w(0)}{1+s}.
+\]
+Moreover, if $\abs{w}\le\alpha$ and $\abs{w'}\le L$ on $K_\psi$, then for every $N\in\N$,
+\[
+\Bigl\|\sum_{m=0}^\infty c^{*N}_mT(mt)\Bigr\|\le(1+2M_0)\alpha^N+\frac{M}{\pi}\Bigl(NL\alpha^{N-1}\Bigl(1+\frac{1}{\cos\psi}\Bigr)+4\alpha^N\Bigr).
+\]
+\end{proposition}
+
+\formal{\lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.hasSum_wienerOfFamily}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.wienerOfFamily_eq}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.norm_wienerOfFamily_le}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.norm_wienerOfFamily_cauchyPow_le}.}
+
+\begin{proof}
+By Proposition~\ref{prop:ray-bound}, the $m$-th monomial contour integrand has ray $L^1$-norm at most $M(m(1+1/\cos\psi)+4)$, so $\sum_m(m+1)\abs{c_m}<\infty$ justifies interchanging summation and ray integration. Applying Theorem~\ref{thm:abstract-necessity} to the partial sums $P_n(z)=\sum_{m<n}c_m^{*N}z^m$ (whose maxima on $K_\psi$ are at most $\alpha^N+\sum_{m\ge n}\abs{c_m^{*N}}$ and $NL\alpha^{N-1}+\sum_{m\ge n}m\abs{c_m^{*N}}$) and letting $n\to\infty$ gives the norm bound.
+\end{proof}
+
+\begin{theorem}[Global $\Wien$ necessity on operator powers]\label{thm:wiener-global}
+Let $T$ be a $C_0$-semigroup with $\norm{T(t)}\le M$ whose negative generator $A$ is sectorial of angle $\theta$, $0\le\theta<\psi<\pi/2$, with constant $M_{\mathrm{sec}}$. For $w\in\Wien$, the series $w(T(t))=\sum_{m=0}^\infty c_mT(t)^m$ converges absolutely in $\cL(X)$, satisfies $w(T(t))^N=\sum_{m=0}^\infty c^{*N}_mT(t)^m$, and whenever $\abs{w}\le\alpha$ and $\abs{w'}\le L$ on $K_\psi$,
+\[
+\norm{w(T(t))^N}\le(1+2M_{\mathrm{sec}})\alpha^N+\frac{M_{\mathrm{sec}}}{\pi}\Bigl(NL\alpha^{N-1}\Bigl(1+\frac{1}{\cos\psi}\Bigr)+4\alpha^N\Bigr)\qquad(t>0,\ N\in\N).
+\]
+\end{theorem}
+
+\formal{\lean{BeurlingKatoRevisited.MainEquivalences.tsum_smul_pow_cauchyMul}, \lean{BeurlingKatoRevisited.MainEquivalences.tsum_smul_pow_cauchyPow}, \lean{BeurlingKatoRevisited.MainEquivalences.wienerOfFamily_cauchyPow_semigroup}, \lean{BeurlingKatoRevisited.MainEquivalences.global_wiener_necessity}.}
+
+\begin{proof}
+Because $\norm{T(t)^m}=\norm{T(mt)}\le M$, Cauchy multiplication of absolutely convergent series in the Banach algebra $\cL(X)$ identifies the operator power $w(T(t))^N$ with $\sum_mc_m^{*N}T(mt)$, and Theorem~\ref{thm:two-point} combined with Proposition~\ref{prop:wiener-rep} concludes the proof.
+\end{proof}
+
+\begin{corollary}[Geometric decay in $\Wien$]\label{cor:wiener-geometric}
+In the setting of Theorem~\ref{thm:wiener-global}, if $\abs{w(z)}\le D$ for all $z\in\Tc$ and $\abs{w(1)}<D$ \textup{(}in particular, for $D=\winf:=\max_{\Tc}\abs{w}$ whenever $\abs{w(1)}<\winf$\textup{)}, then there exist $C>0$ and $0<\eta<D$ such that $\norm{w(T(t))^N}\le C\eta^N$ for all $N\in\N$ and all $t>0$.
+\end{corollary}
+
+\formal{\lean{BeurlingKatoRevisited.MainEquivalences.diffContOnCl_wienerEval}, \lean{BeurlingKatoRevisited.MainEquivalences.norm_wienerEval_lt_of_mem_ball}, \lean{BeurlingKatoRevisited.MainEquivalences.global_wiener_geometric_bound}.}
+
+\begin{proof}
+Since $\sum_{m\ge0}\abs{c_m}<\infty$, $w$ is holomorphic on $\Dc$ and continuous on $\overline\Dc$. If $\abs{w(u)}\ge D$ at some $u\in\Dc$, the maximum modulus principle forces $w$ to have constant modulus $\ge D$ on $\overline\Dc$, contradicting $\abs{w(1)}<D$; hence $\abs{w}<D$ throughout $\Dc$. By compactness of $K_\psi\subseteq\Dc\cup\{1\}$ (Lemma~\ref{lem:Kpsi}), $\alpha:=\max_{K_\psi}\abs{w}<D$, while $L=\sum_{m\ge1}m\abs{c_m}<\infty$ bounds $\abs{w'}$ on $\overline\Dc$. Choosing $\eta=(\alpha+D)/2\in(\alpha,D)$ in Theorem~\ref{thm:wiener-global} yields the geometric bound.
+\end{proof}
+
+\begin{proposition}[Failure of local $\Wien$ necessity for unbounded semigroups]\label{prop:wiener-counterexample}
+Define $c_0=0$, $c_1=1$, and $c_m=m^{-3}-(m-1)^{-3}$ for $m\ge2$, corresponding to $w(z)=(1-z)\sum_{m=1}^\infty z^m/m^3$. Then:
+\begin{enumerate}[label=\textup{(\alph*)}]
+\item $\sum_{m=0}^\infty(m+1)\abs{c_m}<\infty$, so $w\in\Wien$;
+\item $w(1)=\sum_{m=0}^\infty c_m=0$ and $\abs{w(1/4)}\ge1/6>0$, whence $\abs{w(1)}<\winf$;
+\item for the scalar $C_0$-semigroup $S(t)=e^tI$ on $X=\C$, both $\sum_{m=0}^\infty\abs{c_m}e^{mt}$ and $\sum_{m=0}^\infty c_me^{mt}$ diverge at every $t>0$.
+\end{enumerate}
+\end{proposition}
+
+\formal{\lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.cubeCoeff}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.summable_succ_mul_abs_cubeCoeff}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.hasSum_cubeCoeff}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.one_sixth_le_tsum_cubeCoeff_mul}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.not_summable_cubeCoeff_mul_exp}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.wiener_algebra_local_counterexample}, \lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.expSemigroup}.}
+
+\begin{proof}
+(a) For $m\ge2$, $(m+1)\abs{c_m}\le12/m^2$. (b) The partial sums telescope as $\sum_{m=1}^nc_m=n^{-3}\to0$, while evaluating the first terms at $z=1/4$ and bounding the tail gives $w(1/4)\ge1/6$, so $\winf\ge1/6$ by the maximum principle. (c) For $m\ge2$, $\abs{c_m}\ge m^{-4}$, and $m^{-4}e^{mt}\to\infty$ as $m\to\infty$ for every $t>0$.
+\end{proof}
+
+\begin{remark}
+On $X=\C$, $S(t)=e^tI$ is an entire holomorphic semigroup whose negative generator $A=-I$ satisfies that $A+\omega=(\omega-1)I$ is sectorial of every positive angle $\theta\in(0,\pi/2)$ whenever $\omega>1$. Proposition~\ref{prop:wiener-counterexample} shows that without global boundedness of $S(t)$, infinite series $w\in\Wien$ cannot replace polynomials in the local necessity statement of Theorem~\ref{thm:C}(b).
+\end{remark}
+
+%======================================================================
+\section{Equivalent renormings}\label{sec:renorming}
+%======================================================================
+
+Every equivalent norm on $X$ arises as $\norm{x}'=\norm{Sx}$ for a topological linear isomorphism $S:X\to Y$, under which the induced operator norm of $B\in\cL(X)$ equals $\norm{B}'=\norm{SBS^{-1}}$.
+
+\formal{\lean{BeurlingKatoRevisited.RenormingSharpness.conj}, \lean{BeurlingKatoRevisited.RenormingSharpness.norm_conj_le_of_forall}, \lean{BeurlingKatoRevisited.RenormingSharpness.norm_conj_le_of_bounds}, \lean{BeurlingKatoRevisited.RenormingSharpness.forall_norm_conj_le_of_forall_norm_le}.}
+
+\begin{proposition}[Renorming invariance of power rates]\label{prop:rate-invariance}
+For any family $(B_N(t))_{N\in\N,\,t\in I}$ in $\cL(X)$,
+\[
+\limsup_{N\to\infty}\bigl(\sup_{t\in I}\norm{B_N(t)}'\bigr)^{1/N}=\limsup_{N\to\infty}\bigl(\sup_{t\in I}\norm{B_N(t)}\bigr)^{1/N},
+\]
+and the same invariance holds for $\liminf_{N\to\infty}$ and for the limit when it exists \textup{(}suprema taken in $[0,\infty]$\textup{)}. In particular, $\ggl(w)$ and conditions \textup{(6)--(7)} of Theorem~\ref{thm:A} are independent of the choice of an equivalent norm on $X$ \textup{(}compare \cite[Introduction and Corollary~2.5]{Fackler2013} and \cite[Section~7.3]{BorichevGomilkoTomilov2026}\textup{)}.
+\end{proposition}
+
+\formal{\lean{BeurlingKatoRevisited.RenormingSharpness.powerLimsup_sup_conj_eq}, \lean{BeurlingKatoRevisited.RenormingSharpness.powerLiminf_sup_conj_eq}, \lean{BeurlingKatoRevisited.RenormingSharpness.tendsto_power_sup_conj_iff}.}
+
+\begin{proof}
+With $\kappa=\norm{S}\norm{S^{-1}}\in[1,\infty)$, submultiplicativity gives $\kappa^{-1}\norm{B}\le\norm{SBS^{-1}}\le\kappa\norm{B}$, and $\kappa^{\pm1/N}\to1$ as $N\to\infty$.
+\end{proof}
+
+\begin{proposition}[Small-time limit for bounded generators]\label{prop:bounded-small}
+If $A\in\cL(X)$ is bounded and $\norm{\cdot}'$ is any equivalent norm on $X$, then $\lim_{t\downarrow0}\norm{I-e^{-tA}}'=0$; in particular, $\norm{I-e^{-tA}}'<2$ for all sufficiently small $t>0$.
+\end{proposition}
+
+\formal{\lean{BeurlingKatoRevisited.RenormingSharpness.tendsto_norm_one_sub_exp_neg_smul}, \lean{BeurlingKatoRevisited.RenormingSharpness.tendsto_norm_conj_one_sub_exp_neg_smul}, \lean{BeurlingKatoRevisited.RenormingSharpness.eventually_norm_conj_one_sub_exp_neg_smul_lt}.}
+
+\begin{proof}
+In the original norm, $\norm{I-e^{-tA}}\le e^{\abs{t}\norm{A}}-1\to0$ as $t\to0$, and equivalence multiplies operator norms by at most $\kappa=\norm{S}\norm{S^{-1}}$.
+\end{proof}
+
+\begin{example}[Global $N=1$ violation on $\C^2$]\label{ex:c2}
+Equip $\C^2$ with the Euclidean norm, let $A=\operatorname{diag}(0,1)$, and set $T(t)=e^{-tA}=\operatorname{diag}(1,e^{-t})$, a self-adjoint contraction semigroup with $\sup_{t>0}\norm{I-T(t)}=1$. Define the shear isomorphism $S=\begin{psmallmatrix}1&3\\0&1\end{psmallmatrix}$ and $\norm{x}'=\norm{Sx}$. Since $I-T(t)=(1-e^{-t})A$, $A^N=A$ for $N\ge1$, and $SAS^{-1}=\begin{psmallmatrix}0&3\\0&1\end{psmallmatrix}$ has Euclidean operator norm $\sqrt{10}$, one obtains
+\[
+\norm{(I-T(t))^N}'=(1-e^{-t})^N\sqrt{10}\qquad(N\ge1,\ t\ge0).
+\]
+Consequently $\norm{I-T(\log4)}'=\tfrac{3}{4}\sqrt{10}>2$ and $\sup_{t>0}\norm{I-T(t)}'=\sqrt{10}>2$, whereas $\sup_{t>0}\norm{(I-T(t))^N}'=\sqrt{10}$ for every $N\ge1$, so $(\sup_{t>0}\norm{(I-T(t))^N}')^{1/N}=10^{1/(2N)}\to1<2=\norm{1-z}_\infty$.
+\end{example}
+
+\formal{\lean{BeurlingKatoRevisited.RenormingSharpness.semigroup_eq_exp}, \lean{BeurlingKatoRevisited.RenormingSharpness.norm_conjGen}, \lean{BeurlingKatoRevisited.RenormingSharpness.norm_conj_shear_one_sub_semigroup_pow}, \lean{BeurlingKatoRevisited.RenormingSharpness.two_lt_norm_conj_shear_one_sub_semigroup_log_four}, \lean{BeurlingKatoRevisited.RenormingSharpness.iSup_norm_one_sub_semigroup}, \lean{BeurlingKatoRevisited.RenormingSharpness.iSup_norm_conj_shear_one_sub_semigroup_pow}, \lean{BeurlingKatoRevisited.RenormingSharpness.tendsto_iSup_norm_conj_shear_one_sub_semigroup_pow_rpow}, \lean{BeurlingKatoRevisited.RenormingSharpness.renorming_example}.}
+
+By Proposition~\ref{prop:bounded-small}, no finite-dimensional example can push $\norm{I-T(t)}'>2$ arbitrarily close to $t=0$ (non-invariance of the single-step Kato condition under renorming and its recovery via higher powers were noted in \cite[Introduction and Corollary~2.5]{Fackler2013}). Passing to a direct sum of linearly accelerated blocks moves the $N=1$ violation to arbitrarily small times on Hilbert space.
+
+\begin{example}[Local $N=1$ violation on $\ell^2(\N;\C^2)$]\label{ex:l2}
+On $X=\ell^2(\N;\C^2)$, let $T(t)$ act on the $n$-th block ($n\ge0$) as $\operatorname{diag}(1,e^{-nt})$, and let $\widetilde S=\bigoplus_{n\in\N}S$ with $S=\begin{psmallmatrix}1&3\\0&1\end{psmallmatrix}$ as in Example~\ref{ex:c2}. Then $T$ is a contraction $C_0$-semigroup with $\norm{I-T(t)}\le1$, $\widetilde S$ is a topological linear isomorphism of $X$, and $U(t)=\widetilde S\,T(t)\,\widetilde S^{-1}$ represents $T(t)$ in the equivalent norm $\norm{x}'=\norm{\widetilde Sx}$:
+\begin{enumerate}[label=\textup{(\alph*)}]
+\item $U$ is a $C_0$-semigroup on $X$ satisfying $\norm{U(t)}\le1+\sqrt{10}$ for all $t\ge0$, and $\norm{(I-U(t))^N}=\sup_{n\ge0}(1-e^{-nt})^N\sqrt{10}$ for every $N\ge1$;
+\item for every integer $n\ge1$, $\norm{I-U(\log4/n)}\ge\tfrac{3}{4}\sqrt{10}>2$, so for every $\delta>0$ there exists $t\in(0,\delta)$ with $\norm{I-U(t)}>2$;
+\item $\norm{(I-U(t))^N}\le\sqrt{10}$ for all $N\ge1$ and $t\ge0$, with $\sup_{t>0}\norm{(I-U(t))^N}=\sqrt{10}$ and $(\sup_{t>0}\norm{(I-U(t))^N})^{1/N}=10^{1/(2N)}\to1<2$.
+\end{enumerate}
+\end{example}
+
+\formal{\lean{BeurlingKatoRevisited.LocalRenormingCounterexample.norm_blockDiag}, \lean{BeurlingKatoRevisited.LocalRenormingCounterexample.blockSemigroup_eq_conj}, \lean{BeurlingKatoRevisited.LocalRenormingCounterexample.norm_one_sub_blockSemigroup_pow}, \lean{BeurlingKatoRevisited.LocalRenormingCounterexample.le_norm_one_sub_blockSemigroup_badTime}, \lean{BeurlingKatoRevisited.LocalRenormingCounterexample.exists_two_lt_norm_one_sub_blockSemigroup}, \lean{BeurlingKatoRevisited.LocalRenormingCounterexample.iSup_norm_one_sub_blockSemigroup_pow}, {\scriptsize\lean{BeurlingKatoRevisited.LocalRenormingCounterexample.tendsto_iSup_norm_one_sub_blockSemigroup_pow_rpow}}, \lean{BeurlingKatoRevisited.LocalRenormingCounterexample.tendsto_blockSemigroup_apply}, \lean{BeurlingKatoRevisited.LocalRenormingCounterexample.local_renorming_counterexample}, \lean{BeurlingKatoRevisited.LocalRenormingCounterexample.diagC0Semigroup}, \lean{BeurlingKatoRevisited.LocalRenormingCounterexample.blockC0Semigroup}.}
+
+\begin{proof}
+Since the $\ell^2$-operator norm of a block-diagonal operator equals the supremum of its block norms, the norm identities and power bounds in (a)--(c) follow blockwise from Example~\ref{ex:c2} with $t$ scaled to $nt$; at $t_n=\log4/n$ ($n\ge1$), the $n$-th block achieves $(1-e^{-\log4})\sqrt{10}=\tfrac{3}{4}\sqrt{10}>2$. Strong continuity of $U$ at $t=0$ follows from $\norm{U(t)x-x}^2=\sum_n\norm{U_n(t)x_n-x_n}^2\to0$ by dominated convergence, and strong continuity at every $s\ge0$ follows from the semigroup law $U(t)-U(s)=U(s)(U(t-s)-I)$ ($t\ge s$) together with the uniform bound $\norm{U(s)}\le1+\sqrt{10}$.
+\end{proof}
+
+\begin{remark}
+Example~\ref{ex:l2} demonstrates that the classical single-step zero--two condition $\limsup_{t\downarrow0}\norm{I-T(t)}<2$ fails to be invariant under equivalent renormings even for a bounded holomorphic semigroup (indeed, $T(t)=e^{-tA}$ with self-adjoint nonnegative generator $A=\bigoplus_{n\ge0}\operatorname{diag}(0,n)$ satisfies $\norm{I-T(t)}\le1$ for all $t\ge0$ in the Hilbert norm, while $\limsup_{t\downarrow0}\norm{I-T(t)}'\ge\tfrac{3}{4}\sqrt{10}>2$), whereas the $N=2$ defect $\sup_{t>0}\norm{(I-T(t))^2}'=\sqrt{10}<4=\norm{1-z}_\infty^2$ and the Fekete rate $1<2$ remain intact.
+\end{remark}
+
+%======================================================================
+\section{Numerical illustration}\label{sec:numerics}
+%======================================================================
+
+The repository includes a deterministic finite-dimensional verification script (\texttt{seed = 20261215}),
+\begin{center}\small\texttt{scripts/verify\_beurling\_kato\_revisited.py},\end{center}
+whose recorded output is archived in \texttt{scripts/beurling\_kato\_verification.json}. It serves purely as an illustration on matrix examples and plays no part in any formal proof. All $21$ checks pass in $14.0$ seconds; every numerical figure quoted below is read directly from that output file.
+
+\emph{Test matrices and polynomials.} Working in the Euclidean operator norm, the script tests four sectorial matrix generators: a $12\times12$ upper-triangular matrix $A_{\mathrm{tri}}$ with logarithmically spaced diagonal $10^{-3},\dots,10^3$ and dense strictly upper-triangular couplings; a $30\times30$ finite-difference advection--diffusion matrix; an $8\times8$ non-normal similarity transform of four rotation blocks with eigenvalue arguments $\pm\pi/6$; and the $13\times13$ singular generator $\operatorname{diag}(0,A_{\mathrm{tri}})$ having $0\in\sigma(A)$. These are paired with the five polynomials $1-z$, $(1-z)^2$, $1-z+z^2/2$, $z-z^2$, and $(1-z)^3/8+z/4$ at angles $\psi\in\{\pi/4,\pi/3,5\pi/12\}$.
+
+\emph{Analytical mesh-and-tail enclosures in IEEE-754 double precision.} Where a supremum enters an inequality on the unfavourable side, the script adds an analytical mesh-Lipschitz correction and an analytical truncation-tail bound to the sampled grid maximum (all arithmetic is standard IEEE-754 \texttt{float64}, without interval-arithmetic rounding control, so ``enclosure'' below refers to analytical discretization-and-tail padding rather than directed-rounding intervals):
+\begin{itemize}[leftmargin=*]
+\item \emph{Strict separation on $K_\psi$:} for $w(z)=1-z$ ($\winf=2$), the enclosed maxima are $\alpha_\psi(w)=1.0697$, $1.1979$, and $1.4545$ at $\psi=\pi/4,\pi/3,5\pi/12$; for $w(z)=(1-z)^2$ ($\winf=4$), $\alpha_{\pi/3}(w)=1.4354$.
+\item \emph{Ray bound (Proposition~\ref{prop:ray-bound}):} the analytical ray enclosures do not exceed $0.3356$ times $b(1+1/\cos\psi)+4a$ (raw quadrature ratio $\le0.3353$), and do not exceed $0.1968$ times the coarser bound with $1+1/\cos^2\psi$.
+\item \emph{Operator bound \eqref{eq:intro-bound}:} across all tested pairs, the ratio of $\sup_t\norm{w(T(t))^N}$ on the grid to the right-hand side of \eqref{eq:intro-bound} is at most $0.1330$ overall (and at most $0.1279$ on the singular generator with $0\in\sigma(A)$), while the enclosed contour majorant is at most $0.1567$ of its bound. At $N=32$, $(\sup_t\norm{w(T(t))^{32}})^{1/32}$ equals $1.0271$ for $A_{\mathrm{tri}}$ and $w(z)=1-z$, compared with $\winf=2$.
+\item \emph{Hitting-time resolvent (Theorem~\ref{thm:imag-axis}):} the two-sided inverse residual $\norm{(i\xi+A)R-I}$ is at most $7.57\cdot10^{-11}$, and $\norm{(i\xi+A)^{-1}}$ is at most $0.2371$ times $2\pi MK/\abs{\xi}$.
+\item \emph{One-point transfer (Theorem~\ref{thm:onepoint-necessity}):} the enclosed resolvent suprema $\sup_t\norm{(\zeta-T(t))^{-1}}$ are at most $0.9259$ times the divided-difference transfer bound.
+\item \emph{Renormings (Examples~\ref{ex:c2} and~\ref{ex:l2}):} on $\C^2$ with shear parameters $c=3$ and $c=10$, $\sup_t\norm{I-T(t)}'=\sqrt{10}\approx3.16228$ and $\sqrt{101}\approx10.04988$, while the $256$-th roots drop to $1.00451$ and $1.00905$. On the $200$-block truncation of Example~\ref{ex:l2}, $\min_{1\le n\le200}\norm{I-U(\log4/n)}=\tfrac{3}{4}\sqrt{10}\approx2.37171$ (attained down to $t_{200}\approx0.00693$) while $\sup_t\norm{(I-U(t))^N}=\sqrt{10}$ for all $N\in\{1,2,4,8,16,32,64\}$.
+\end{itemize}
+
+\emph{Two-point contour quadrature.} Comparing Theorem~\ref{thm:two-point} against direct matrix evaluation by trapezoidal quadrature in the logarithmic coordinate over $[10^{-10},10^{10}]$ yields a maximum measured relative residual of $5.52\cdot10^{-11}$, with an analytical contour-truncation tail bound of at most $7.69\cdot10^{-9}$ relative. (The script also evaluates a conservative derivative-based upper bound on the trapezoidal mesh error, which reaches $0.129$ relative and is therefore too coarse to certify the $10^{-10}$ residual; acceptance of this check rests on the measured residual $<10^{-6}$ together with the analytical tail bound $<10^{-7}$.) On the singular generator with $0\in\sigma(A)$, at the smallest sampled radius $\abs{\lambda}=10^{-13}$ one observes $\norm{\lambda R(\lambda)}=1.0$ while the regularized integrand norm is $1.0\cdot10^{-13}$, directly exhibiting cancellation of the resolvent pole at the origin.
+
+%======================================================================
+\section{Scope and conventions of the formalization}\label{sec:scope}
+%======================================================================
+
+All numbered theorems, propositions, lemmas, corollaries, and examples in Sections~\ref{sec:prelim}--\ref{sec:renorming} are formalized in Lean~4 under the declarations listed after each item and in Appendix~\ref{app:table}. We record here the exact conventions used in the formal statements so that there is no ambiguity when comparing them against the text:
+\begin{enumerate}[leftmargin=*]
+\item \emph{Closed-sector convention and bounded inverses.} Unbounded operators are formalized as linear maps $A:\dom\to X$ on a submodule $\dom\subseteq X$, and sectoriality of angle $\theta$ (Definition~\ref{def:sectorial}, \lean{IsSectorial}) is stated directly via bounded two-sided inverses (Definition~\ref{def:bounded-inverse}) on the closed exterior sector $\abs{\arg z}\le\pi-\theta$, without introducing a general spectrum of unbounded operators. All results invoking small-time value detection (Lemma~\ref{lem:detection}) assume \texttt{[Nontrivial X]} ($X\ne\{0\}$).
+\item \emph{Explicit versus existential constants.} Theorem~\ref{thm:one-point}, Theorem~\ref{thm:sector-extension}, Proposition~\ref{prop:ray-bound}, Theorem~\ref{thm:abstract-necessity}, Theorem~\ref{thm:global-necessity} (\lean{norm_aeval_pow_le_of_sectorial}), and Theorem~\ref{thm:wiener-global} formalize the exact closed-form constants displayed in the paper. In Theorem~\ref{thm:global-defect}, Theorem~\ref{thm:local-onepoint}, Theorem~\ref{thm:onepoint-necessity}, and Theorem~\ref{thm:holext}(d), the explicit formulas given in the paper proofs are constructed inside the Lean proofs and packaged existentially ($\exists C_0, M_{\mathrm{sec}}$, $\exists K$, $\exists C$) in the top-level theorem signatures. As noted after Proposition~\ref{prop:ray-bound}, the explicit factor $1+1/\cos\psi$ is not claimed to be asymptotically optimal as $\psi\uparrow\pi/2$.
+\item \emph{Fekete's lemma in $[0,\infty]$.} Proposition~\ref{prop:gamma} requires finiteness of the single-power supremum $\mathrm{ps}_B(1)<\infty$; both Fekete's lemma under $a(1)<\infty$ and the alternating $1/\infty$ counterexample showing that $a(1)<\infty$ cannot be dropped are formalized in \texttt{FeketeAndWienerAlgebra}.
+\item \emph{Short remark-level observations.} In Proposition~\ref{prop:wiener-counterexample}, the $C_0$-semigroup $S(t)=e^tI$ on $\C$ and the divergence of $\sum_mc_mS(t)^m$ for all $t>0$ are formalized (\lean{expSemigroup}, \lean{wiener_algebra_local_counterexample}), while the elementary scalar remark that its shifted negative generator $(\omega-1)I$ is sectorial for $\omega>1$ is noted in Remark~10.5. Similarly, in Example~\ref{ex:l2} both the diagonal contraction semigroup $T(t)$ and the conjugate family $U(t)$ are formalized as \texttt{C0Semigroup} instances on $\ell^2(\N;\C^2)$ (\lean{diagC0Semigroup}, \lean{blockC0Semigroup}) together with all norm and rate assertions, while the remark that $T(t)$ is holomorphic is classical background, and the two-line remark after Corollary~\ref{cor:local-necessity} (picking $N$ large enough to trigger Lemma~\ref{lem:transfer} locally) is left as a text remark.
+\item \emph{Numerical script.} Section~\ref{sec:numerics} is an independent finite-dimensional IEEE-754 double-precision illustration and is not imported or relied upon anywhere in the Lean~4 development.
+\end{enumerate}
+
+\subsection*{Code availability}
+The Lean~4 formalization, the root axiom audit \texttt{AxiomAudit.lean}, and the deterministic verification script are included in the repository accompanying this manuscript.
+
+\appendix
+
+%======================================================================
+\section{Formal declaration index}\label{app:table}
+%======================================================================
+
+All declarations below reside in the namespace \texttt{BeurlingKatoRevisited} and are verified in \texttt{AxiomAudit.lean}.
+
+{\footnotesize
+\begin{longtable}{@{}p{0.15\textwidth}p{0.82\textwidth}@{}}
+\toprule
+Result & Formal declarations\\
+\midrule
+\endhead
+Prop.~\ref{prop:c0-basic} & {\scriptsize\lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.exists_norm_le}\newline\lean{BeurlingKatoRevisited.DefectSufficiency.exists_norm_le_exp}\newline\lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.hasDerivAt_orbit}\newline\lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.negGen_orbitIntegral}\newline\lean{BeurlingKatoRevisited.ComplexC0Semigroup.C0Semigroup.negGen_rescale}}\\
+Thm.~\ref{thm:closed-dense} & {\scriptsize\lean{BeurlingKatoRevisited.GeneratorClosedDense.dense_domain}\newline\lean{BeurlingKatoRevisited.GeneratorClosedDense.negGen_isClosed}}\\
+Lem.~\ref{lem:neumann} & {\scriptsize\lean{BeurlingKatoRevisited.SectorialExtension.IsBoundedInverse.perturb}\newline\lean{BeurlingKatoRevisited.SectorialExtension.IsBoundedInverse.norm_perturb_le}}\\
+Def.~\ref{def:sectorial} & {\scriptsize\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial}}\\
+Lem.~\ref{lem:duhamel} & {\scriptsize\lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.duhamel_left}\newline\lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.duhamel_right}}\\
+Lem.~\ref{lem:twisted-resolvent} & {\scriptsize\lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.twistedResolvent_right_inverse}\newline\lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.twistedResolvent_left_inverse}}\\
+Thm.~\ref{thm:imag-axis} & {\scriptsize\lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.global_kato_onePoint_imagResolvent}\newline\lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.local_kato_onePoint_imagResolvent}}\\
+Prop.~\ref{prop:laplace-resolvent} & {\scriptsize\lean{BeurlingKatoRevisited.DuhamelKatoSufficiency.laplace_resolvent}}\\
+Thm.~\ref{thm:sector-extension} & {\scriptsize\lean{BeurlingKatoRevisited.SectorialExtension.imagResolvent_to_sectorial_arg}}\\
+Thm.~\ref{thm:one-point} & {\scriptsize\lean{BeurlingKatoRevisited.OnePointSectorial.onePoint_sectorial}\newline\lean{BeurlingKatoRevisited.DefectSufficiency.onePoint_sectorial'}}\\
+Lem.~\ref{lem:transfer} & {\scriptsize\lean{BeurlingKatoRevisited.SectorialExtension.norm_inverse_algebraMap_sub_le}}\\
+Lem.~\ref{lem:detection} & {\scriptsize\lean{BeurlingKatoRevisited.SectorialExtension.norm_eval_one_lt_of_forall_Ioo}}\\
+Thm.~\ref{thm:global-defect} & {\scriptsize\lean{BeurlingKatoRevisited.DefectSufficiency.global_defect_implies_sectorial}}\\
+Thm.~\ref{thm:local-onepoint} & {\scriptsize\lean{BeurlingKatoRevisited.DefectSufficiency.local_onePoint_shifted_sectorial}}\\
+Thm.~\ref{thm:local-existential} & {\scriptsize\lean{BeurlingKatoRevisited.DefectSufficiency.local_defect_implies_shifted_sectorial}}\\
+Thm.~\ref{thm:local-defect} & {\scriptsize\lean{BeurlingKatoRevisited.DefectSufficiency.local_polynomial_defect_implies_shifted_sectorial}}\\
+Thm.~\ref{thm:laplace-uniqueness} & {\scriptsize\lean{BeurlingKatoRevisited.LaplaceUniqueness.eq_zero_of_laplace_eq_zero}\newline\lean{BeurlingKatoRevisited.LaplaceUniqueness.eq_zero_of_laplace_eq_zero_of_exp_bound}}\\
+Lem.~\ref{lem:strip} & {\scriptsize\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.integral_line_eq_of_strip}}\\
+Prop.~\ref{prop:kdiff} & {\scriptsize\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.sectorBoundaryIntegral_kdiff}}\\
+Prop.~\ref{prop:laplace-two-point} & {\scriptsize\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.exists_norm_twoPoint_le}\newline\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.laplace_twoPoint}}\\
+Prop.~\ref{prop:bounded-of-sectorial} & {\scriptsize\lean{BeurlingKatoRevisited.LocalNecessityAndGluing.bounded_of_sectorial}}\\
+Thm.~\ref{thm:two-point} & {\scriptsize\lean{BeurlingKatoRevisited.LocalNecessityAndGluing.two_point_no_bound}\newline\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.IsSectorial.operator_sub_Jop_eq}\newline\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.sectorial_twoPoint_cauchy_rep}}\\
+Prop.~\ref{prop:separation} & {\scriptsize\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.sectorSup_lt_discNorm}}\\
+Prop.~\ref{prop:ray-bound} & {\scriptsize\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.integral_rayDensity_le}}\\
+Thm.~\ref{thm:abstract-necessity} & {\scriptsize\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.polyOfFamily_eq}\newline\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.norm_polyOfFamily_pow_le}}\\
+Cor.~\ref{cor:geometric} & {\scriptsize\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.exists_geometric_bound}}\\
+Thm.~\ref{thm:global-necessity} & {\scriptsize\lean{BeurlingKatoRevisited.LocalNecessityAndGluing.norm_aeval_pow_le_of_sectorial}\newline\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.global_necessity}\newline\lean{BeurlingKatoRevisited.DunfordTwoPointBridge.eventually_sup_root_lt_discNorm_of_sectorial}}\\
+Thm.~\ref{thm:onepoint-necessity} & {\scriptsize\lean{BeurlingKatoRevisited.MainEquivalences.sectorial_implies_global_onePoint_kato}}\\
+Thm.~\ref{thm:local-necessity-abstract} & {\scriptsize\lean{BeurlingKatoRevisited.TwoPointCauchyNecessity.eventually_norm_aeval_pow_le}}\\
+Cor.~\ref{cor:local-necessity} & {\scriptsize\lean{BeurlingKatoRevisited.LocalNecessityAndGluing.local_necessity_no_growth}\newline\lean{BeurlingKatoRevisited.LocalNecessityAndGluing.local_necessity_of_norm_le_exp}}\\
+Lem.~\ref{lem:fekete} & {\scriptsize\lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.tendsto_rpow_iInf_of_submultiplicative}\newline\lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.submultiplicative_alternatingTopSeq}}\\
+Prop.~\ref{prop:gamma} & {\scriptsize\lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.tendsto_gammaGlob}\newline\lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.gammaGlob_lt_iff}}\\
+Thm.~\ref{thm:global-equivalence} & {\scriptsize\lean{BeurlingKatoRevisited.MainEquivalences.global_equivalence}}\\
+Thm.~\ref{thm:holext} & {\scriptsize\lean{BeurlingKatoRevisited.HolomorphicExtension.holExt_ofReal}\newline\lean{BeurlingKatoRevisited.HolomorphicExtension.differentiableOn_holExt}\newline\lean{BeurlingKatoRevisited.HolomorphicExtension.exists_norm_holExt_le}\newline\lean{BeurlingKatoRevisited.HolomorphicExtension.holExt_add}\newline\lean{BeurlingKatoRevisited.HolomorphicExtension.sectorial_generates_holomorphic_semigroup}}\\
+Thm.~\ref{thm:holext-full} & {\scriptsize\lean{BeurlingKatoRevisited.LocalNecessityAndGluing.holExt_eq_of_sector}\newline\lean{BeurlingKatoRevisited.LocalNecessityAndGluing.holomorphic_extension_full_sector}\newline\lean{BeurlingKatoRevisited.LocalNecessityAndGluing.tendsto_holExtFull_apply}}\\
+Prop.~\ref{prop:wiener-rep} & {\scriptsize\lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.wienerOfFamily_eq}\newline\lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.norm_wienerOfFamily_cauchyPow_le}}\\
+Thm.~\ref{thm:wiener-global} & {\scriptsize\lean{BeurlingKatoRevisited.MainEquivalences.global_wiener_necessity}}\\
+Cor.~\ref{cor:wiener-geometric} & {\scriptsize\lean{BeurlingKatoRevisited.MainEquivalences.global_wiener_geometric_bound}}\\
+Prop.~\ref{prop:wiener-counterexample} & {\scriptsize\lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.wiener_algebra_local_counterexample}\newline\lean{BeurlingKatoRevisited.FeketeAndWienerAlgebra.expSemigroup}}\\
+Prop.~\ref{prop:rate-invariance} & {\scriptsize\lean{BeurlingKatoRevisited.RenormingSharpness.powerLimsup_sup_conj_eq}}\\
+Prop.~\ref{prop:bounded-small} & {\scriptsize\lean{BeurlingKatoRevisited.RenormingSharpness.tendsto_norm_conj_one_sub_exp_neg_smul}}\\
+Ex.~\ref{ex:c2} & {\scriptsize\lean{BeurlingKatoRevisited.RenormingSharpness.renorming_example}}\\
+Ex.~\ref{ex:l2} & {\scriptsize\lean{BeurlingKatoRevisited.LocalRenormingCounterexample.local_renorming_counterexample}\newline\lean{BeurlingKatoRevisited.LocalRenormingCounterexample.diagC0Semigroup}\newline\lean{BeurlingKatoRevisited.LocalRenormingCounterexample.blockC0Semigroup}}\\
+\bottomrule
+\end{longtable}
+}
+
+\bibliographystyle{amsplain}
+\bibliography{references}
+
+\end{document}
