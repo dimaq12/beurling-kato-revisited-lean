@@ -1,5 +1,7 @@
 # Continuous-time Beurling–Kato theory: one-point resolvent conditions, two-point Cauchy regularization, and renorming
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25231384.svg)](https://doi.org/10.5281/zenodo.25231384)
+
 Manuscript, Lean 4 formalisation, and numerical verification suite by Dmitry Serikov.
 
 ## Contents
